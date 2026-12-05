@@ -19,9 +19,9 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("Doce Encanto Core API")
                         .version("v1")
-                        .description("Session-base API. Authenticate with POST /api/v1/auth/login. " +
+                        .description("Session-based API. Authenticate with POST /api/v1/auth/login. " +
                                 "Every request that changes state must send the X-Requested-With header. " +
-                                "Errors are RFC 9457 problem details with a stable \"code\" property,"))
+                                "Errors are RFC 9457 problem details with a stable \"code\" property."))
                 .components(new Components().addSecuritySchemes(SESSION_SCHEME,
                         new SecurityScheme()
                                 .type(SecurityScheme.Type.APIKEY)

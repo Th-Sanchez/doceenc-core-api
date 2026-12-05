@@ -5,7 +5,7 @@ import dev.peluci.doceenccoreapi.order.dto.ConfirmRequest;
 import dev.peluci.doceenccoreapi.order.dto.OrderDetailResponse;
 import dev.peluci.doceenccoreapi.order.dto.OrderRequest;
 import dev.peluci.doceenccoreapi.order.dto.OrderSimulationResponse;
-import dev.peluci.doceenccoreapi.order.dto.OrderSimulationResquest;
+import dev.peluci.doceenccoreapi.order.dto.OrderSimulationRequest;
 import dev.peluci.doceenccoreapi.order.dto.OrderSummaryResponse;
 import dev.peluci.doceenccoreapi.payment.PaymentStatus;
 import dev.peluci.doceenccoreapi.payment.dto.PaymentRequest;
@@ -60,7 +60,7 @@ public class OrderController {
     }
 
     @PostMapping("/simulation")
-    public OrderSimulationResponse simulate(@Valid @RequestBody OrderSimulationResquest request) {
+    public OrderSimulationResponse simulate(@Valid @RequestBody OrderSimulationRequest request) {
         return service.simulate(request);
     }
 

@@ -11,10 +11,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -23,6 +28,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @IntegrationTest
 public class OpenApiContractTest {
+
+    private static final Path DOCS_OPENAPI = Path.of("docs", "openapi.json");
+    private static final Set<String> EXTRA_RESPONSE_SCHEMAS = Set.of(
+            "CategorySummary", "CustomerSummary", "TodayOrder", "Bucket", "Month", "Receivable"
+    );
 
     @Autowired
     MockMvc mockMvc;
@@ -37,18 +47,32 @@ public class OpenApiContractTest {
     DatabaseCleaner cleaner;
 
     @Test
+    void generatedSpecDescribesAuthEndpointsAndCleanSchemas() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.info.title").value("Doce Encanto Core API"))
+                .andExpect(jsonPath("$.paths['/api/v1/auth/login'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/logout'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/password'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/me'].get").exists())
+                .andExpect(jsonPath("$.components.schemas.OrderSimulationRequest").exists())
+                .andExpect(jsonPath("$.components.schemas.OrderSimulationResquest").doesNotExist());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void everyPropertyOfAResponseSchemaIsRequired() throws Exception {
         cleaner.clean();
         Cookie session = new TestAuthenticator(mockMvc, users, passwordEncoder).loginAsNewUser();
 
         String json = mockMvc.perform(get("/v3/api-docs").cookie(session))
                 .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
         Map<String, Map<String, Object>> schemas = JsonPath.read(json, "$.components.schemas");
         List<String> violations = new ArrayList<>();
         schemas.forEach((name, schema) -> {
-            boolean isResponse = name.endsWith("Response") || name.equals("CategorySummary");
+            boolean isResponse = name.endsWith("Response") || EXTRA_RESPONSE_SCHEMAS.contains(name);
             Map<String, Object> properties = (Map<String, Object>) schema.get("properties");
             if (!isResponse || properties == null) {
                 return;
@@ -62,7 +86,6 @@ public class OpenApiContractTest {
         assertThat(violations)
                 .as("response properties missing @Schema(requiredMode = REQUIRED)")
                 .isEmpty();
-
     }
 
     @Test
@@ -72,14 +95,38 @@ public class OpenApiContractTest {
 
         String json = mockMvc.perform(get("/v3/api-docs").cookie(session))
                 .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
         Map<String, Object> properties = JsonPath.read(json, "$.components.schemas.ProblemDetail.properties");
         List<String> required = JsonPath.read(json, "$.components.schemas.ProblemDetail.required");
 
-        assertThat(properties).containsKeys("code", "errors", "retryAfterSeconds");
-        assertThat(required).contains("code");
+        assertThat(properties).containsKeys("code", "errors", "retryAfterSeconds", "status");
+        assertThat(JsonPath.<String>read(json, "$.components.schemas.ProblemDetail.properties.status.type"))
+                .isEqualTo("integer");
+        assertThat(required).contains("code", "status");
         assertThat(json).contains("\"FieldProblem\"");
+    }
+
+    @Test
+    void docsOpenApiSpecMatchesGeneratedContract() throws Exception {
+        String generated = mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        if (Boolean.getBoolean("updateOpenApi")) {
+            Files.createDirectories(DOCS_OPENAPI.getParent());
+            Files.writeString(DOCS_OPENAPI, generated, StandardCharsets.UTF_8);
+        }
+
+        assertThat(DOCS_OPENAPI).exists();
+        String committed = Files.readString(DOCS_OPENAPI, StandardCharsets.UTF_8);
+
+        Map<String, Object> expected = withoutServers(committed);
+        Map<String, Object> actual = withoutServers(generated);
+
+        assertThat(actual)
+                .as("docs/openapi.json is out of sync with /v3/api-docs. Run ./mvnw test -Dtest=OpenApiContractTest -DupdateOpenApi=true")
+                .isEqualTo(expected);
     }
 
     @Test
@@ -92,4 +139,9 @@ public class OpenApiContractTest {
                 .andExpect(jsonPath("$.code").value("HTTP_ERROR"));
     }
 
+    private static Map<String, Object> withoutServers(String json) {
+        Map<String, Object> parsed = new LinkedHashMap<>(JsonPath.read(json, "$"));
+        parsed.remove("servers");
+        return parsed;
+    }
 }

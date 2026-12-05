@@ -8,6 +8,7 @@ import dev.peluci.doceenccoreapi.ingredient.dto.IngredientResponse;
 import dev.peluci.doceenccoreapi.ingredient.dto.PriceHistoryResponse;
 import dev.peluci.doceenccoreapi.ingredient.dto.PriceRequest;
 import dev.peluci.doceenccoreapi.ingredient.dto.UpdateIngredientRequest;
+import dev.peluci.doceenccoreapi.shared.config.ClockConfig;
 import dev.peluci.doceenccoreapi.shared.error.ApiException;
 import dev.peluci.doceenccoreapi.shared.error.ErrorCode;
 import dev.peluci.doceenccoreapi.shared.numeric.Scale;
@@ -20,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +32,6 @@ import java.util.stream.Collectors;
 @Transactional
 public class IngredientService {
 
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("America/Sao_Paulo");
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
     private static final Comparator<IngredientPriceHistory> NEWEST_FIRST =
             Comparator.comparing(IngredientPriceHistory::getPurchasedOn)
@@ -163,7 +162,7 @@ public class IngredientService {
     }
 
     private LocalDate purchaseDate(LocalDate requested) {
-        LocalDate today = LocalDate.now(clock.withZone(BUSINESS_ZONE));
+        LocalDate today = LocalDate.now(clock.withZone(ClockConfig.BUSINESS_ZONE));
         if (requested == null) {
             return today;
         }

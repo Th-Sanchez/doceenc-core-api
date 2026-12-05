@@ -1,7 +1,5 @@
-package dev.peluci.doceenccoreapi;
+package dev.peluci.doceenccoreapi.auth;
 
-import dev.peluci.doceenccoreapi.auth.User;
-import dev.peluci.doceenccoreapi.auth.UserRepository;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;

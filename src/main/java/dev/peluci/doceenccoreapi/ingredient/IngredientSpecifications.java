@@ -5,6 +5,7 @@ import org.springframework.data.jpa.domain.Specification;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 public class IngredientSpecifications {
@@ -22,7 +23,7 @@ public class IngredientSpecifications {
                 predicates.add(cb.equal(root.get("active"), active));
             }
             if (text != null && !text.isBlank()) {
-                String pattern = "%" + escapeLike(text.trim().toLowerCase()) + "%";
+                String pattern = "%" + escapeLike(text.trim().toLowerCase(Locale.ROOT)) + "%";
                 predicates.add(cb.or(
                         cb.like(cb.lower(root.get("name")), pattern, '\\'),
                         cb.like(cb.lower(cb.coalesce(root.<String>get("brandSupplier"), "")), pattern, '\\')));

@@ -25,7 +25,7 @@ public class ProblemSchemaConfig {
             Schema<?> problem = new ObjectSchema()
                     .addProperty("type", new StringSchema())
                     .addProperty("title", new StringSchema())
-                    .addProperty("status", new StringSchema())
+                    .addProperty("status", new IntegerSchema().format("int32"))
                     .addProperty("detail", new StringSchema())
                     .addProperty("instance", new StringSchema())
                     .addProperty("code", new StringSchema()

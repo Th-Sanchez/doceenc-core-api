@@ -88,7 +88,7 @@ public class Product extends AuditableEntity {
 
         this.name = name;
         this.recipe = recipe;
-        this.recipeQuantity = recipeQuantity;
+        this.recipeQuantity = Scale.quantity(recipeQuantity);
         this.recipeQuantityMode = recipeQuantityMode != null ? recipeQuantityMode : RecipeQuantityMode.YIELD_UNIT;
         this.retailPrice = normalizePrice(retailPrice, "retailPrice");
         this.wholesalePrice = normalizePrice(wholesalePrice, "wholesalePrice");
@@ -154,9 +154,16 @@ public class Product extends AuditableEntity {
     }
 
     public int archivedIngredientCount() {
-        long inRecipe = recipe.getItems().stream().filter(item -> !item.getIngredient().isActive()).count();
-        long inExtras = items.stream().filter(item -> !item.getIngredient().isActive()).count();
-        return (int) (inRecipe + inExtras);
+        Set<UUID> archivedIds = new HashSet<>();
+        recipe.getItems().stream()
+                .map(item -> item.getIngredient())
+                .filter(ingredient -> !ingredient.isActive())
+                .forEach(ingredient -> archivedIds.add(ingredient.getId()));
+        items.stream()
+                .map(ProductItem::getIngredient)
+                .filter(ingredient -> !ingredient.isActive())
+                .forEach(ingredient -> archivedIds.add(ingredient.getId()));
+        return archivedIds.size();
     }
 
     public void archive() {

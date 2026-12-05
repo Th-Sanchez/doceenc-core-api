@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.UUID;
 
-public record OrderSimulationResquest(
+public record OrderSimulationRequest(
         @NotNull UUID customerId,
         @NotNull List<@Valid OrderItemRequest> items) {
 }

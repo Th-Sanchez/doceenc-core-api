@@ -8,7 +8,7 @@ import dev.peluci.doceenccoreapi.order.dto.OrderDetailResponse;
 import dev.peluci.doceenccoreapi.order.dto.OrderItemRequest;
 import dev.peluci.doceenccoreapi.order.dto.OrderRequest;
 import dev.peluci.doceenccoreapi.order.dto.OrderSimulationResponse;
-import dev.peluci.doceenccoreapi.order.dto.OrderSimulationResquest;
+import dev.peluci.doceenccoreapi.order.dto.OrderSimulationRequest;
 import dev.peluci.doceenccoreapi.order.dto.OrderSummaryResponse;
 import dev.peluci.doceenccoreapi.payment.PaymentMethod;
 import dev.peluci.doceenccoreapi.payment.PaymentService;
@@ -101,7 +101,7 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
-    public OrderSimulationResponse simulate(OrderSimulationResquest request) {
+    public OrderSimulationResponse simulate(OrderSimulationRequest request) {
         PriceChannel channel = PricedOrder.channelOf(loadActiveCustomer(request.customerId()));
         List<OrderItemRequest> items = request.items();
 
