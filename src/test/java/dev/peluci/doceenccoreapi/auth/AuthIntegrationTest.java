@@ -62,6 +62,14 @@ public class AuthIntegrationTest {
     }
 
     @Test
+    void loginSupportsEmailsLongerThan100Characters() throws Exception {
+        String longEmail = "a".repeat(60) + "@" + "b".repeat(50) + ".example.com";
+        users.save(new User(longEmail, passwordEncoder.encode(PASSWORD)));
+
+        login(longEmail, PASSWORD).andExpect(status().isNoContent());
+    }
+
+    @Test
     void meReturnsTheCurrentUserWhenTheSessionCookieIsSent() throws Exception {
         Cookie session = loginAndGetSessionCookie();
 

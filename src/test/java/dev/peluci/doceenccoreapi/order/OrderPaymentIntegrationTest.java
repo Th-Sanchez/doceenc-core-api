@@ -124,7 +124,7 @@ class OrderPaymentIntegrationTest extends OrderApiTestSupport {
 
         doPost(BASE + "/" + id + "/payments", paymentJson("50.00", "PIX", null, "Sinal"))
                 .andExpect(status().isCreated())
-                .andExpect(header().string("Location", endsWith(BASE + "/" + id)))
+                .andExpect(header().string("Location", "http://localhost" + BASE + "/" + id))
                 .andExpect(jsonPath("$.paymentStatus").value("PARTIAL"))
                 .andExpect(jsonPath("$.paidAmount").value(50.0))
                 .andExpect(jsonPath("$.balance").value(100.0))

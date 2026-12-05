@@ -19,6 +19,7 @@ import dev.peluci.doceenccoreapi.settings.SettingsService;
 import dev.peluci.doceenccoreapi.shared.error.ApiException;
 import dev.peluci.doceenccoreapi.shared.error.ErrorCode;
 import dev.peluci.doceenccoreapi.shared.numeric.Scale;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.auditing.AuditingHandler;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -72,7 +73,7 @@ public class ProductService {
         Product product = new Product(name, recipe, request.recipeQuantity(), request.recipeQuantityMode(),
                 request.retailPrice(), request.wholesalePrice());
         product.replaceItems(drafts);
-        return detail(products.saveAndFlush(product));
+        return detail(saveOrConflict(product));
     }
 
     public ProductDetailResponse update(UUID id, UpdateProductRequest request) {
@@ -96,7 +97,7 @@ public class ProductService {
         if (product.replaceItems(drafts)) {
             auditingHandler.markModified(product);
         }
-        return detail(products.saveAndFlush(product));
+        return detail(saveOrConflict(product));
     }
 
     public ProductDetailResponse archive(UUID id) {
@@ -145,6 +146,15 @@ public class ProductService {
 
     private ProductDetailResponse detail(Product product) {
         return ProductDetailResponse.from(product, settings.pricing());
+    }
+
+    private Product saveOrConflict(Product product) {
+        try {
+            return products.saveAndFlush(product);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.PRODUCT_ALREADY_EXISTS,
+                    "A product with this name already exists.");
+        }
     }
 
     private Product load(UUID id) {

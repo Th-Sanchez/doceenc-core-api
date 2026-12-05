@@ -1,0 +1,38 @@
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:5}
+      minimum-idle: 1
+      connection-timeout: 10000
+      max-lifetime: 600000
+      keepalive-time: 300000
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+  jpa:
+    properties:
+      hibernate:
+        default_batch_fetch_size: 50
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  forward-headers-strategy: framework
+
+app:
+  session:
+    cookie:
+      secure: true
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    root: INFO

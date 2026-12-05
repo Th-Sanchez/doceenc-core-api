@@ -121,11 +121,13 @@ public class Recipe extends AuditableEntity {
             existing.add(ingredientId);
         }
 
-        wanted.forEach((ingredientId, draft) -> {
-            if (!existing.contains(ingredientId)) {
+        for (Map.Entry<UUID, ItemDraft> entry : wanted.entrySet()) {
+            if (!existing.contains(entry.getKey())) {
+                ItemDraft draft = entry.getValue();
                 items.add(new RecipeItem(this, draft.ingredient(), draft.quantity()));
+                changed = true;
             }
-        });
+        }
 
         return changed;
     }

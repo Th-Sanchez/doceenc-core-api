@@ -159,6 +159,20 @@ class RecipeIntegrationTest {
     }
 
     @Test
+    void updatedAtAdvancesWhenOnlyAddingANewItem() {
+        RecipeDetailResponse created = recipeService.create(
+                createRequest("Brigadeiro", item(condensedMilk, "395"), item(cocoa, "30")));
+        clock.advance(Duration.ofMinutes(5));
+
+        recipeService.update(created.id(),
+                updateRequest("Brigadeiro", item(condensedMilk, "395"), item(cocoa, "30"), item(butter, "20")));
+
+        RecipeDetailResponse reloaded = recipeService.get(created.id());
+        assertThat(reloaded.items()).hasSize(3);
+        assertThat(reloaded.updatedAt()).isAfter(reloaded.createdAt());
+    }
+
+    @Test
     void archivedIngredientCannotBeAddedToANewRecipe() {
         archiveIngredient(butter);
 

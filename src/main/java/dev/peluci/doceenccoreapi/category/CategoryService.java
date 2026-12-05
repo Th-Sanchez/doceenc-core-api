@@ -54,7 +54,7 @@ public class CategoryService {
             throw nameAlreadyExists();
         }
 
-        category.rename(request.name());
+        category.rename(name);
 
         try {
             categoryRepository.flush();

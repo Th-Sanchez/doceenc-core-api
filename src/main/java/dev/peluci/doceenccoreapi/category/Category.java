@@ -20,7 +20,7 @@ public class Category extends AuditableEntity {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(nullable = false, length = 50)
+    @Column(nullable = false, length = 80)
     private String name;
 
     @Enumerated(EnumType.STRING)

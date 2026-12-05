@@ -96,7 +96,7 @@ public class OrderController {
     public ResponseEntity<OrderDetailResponse> registerPayment(@PathVariable UUID id,
                                                                @Valid @RequestBody PaymentRequest request) {
         OrderDetailResponse detail = orderPayments.register(id, request);
-        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
                 .path(BASE + "/{id}").buildAndExpand(id).toUri();
         return ResponseEntity.created(location).body(detail);
     }

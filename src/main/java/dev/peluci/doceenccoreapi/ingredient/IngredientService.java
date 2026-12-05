@@ -68,7 +68,7 @@ public class IngredientService {
     }
 
     public IngredientResponse create(CreateIngredientRequest request) {
-        String name = request.name();
+        String name = request.name().trim();
         String brand = normalizeBrand(request.brandSupplier());
         Category category = ingredientCategory(request.categoryId());
         assertIdentityIsFree(name, brand, null);

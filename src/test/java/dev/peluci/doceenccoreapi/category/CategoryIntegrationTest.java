@@ -139,7 +139,7 @@ public class CategoryIntegrationTest {
         mockMvc.perform(put(BASE + "/{id}", category.getId()).cookie(session).header(HEADER, "test")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"name":"farinhas"}"""))
+                        {"name":"  farinhas  "}"""))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("farinhas"));
     }

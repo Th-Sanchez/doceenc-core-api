@@ -17,6 +17,7 @@ import dev.peluci.doceenccoreapi.recipe.dto.UpdateRecipeRequest;
 import dev.peluci.doceenccoreapi.shared.error.ApiException;
 import dev.peluci.doceenccoreapi.shared.error.ErrorCode;
 import dev.peluci.doceenccoreapi.shared.numeric.Scale;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.auditing.AuditingHandler;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -65,7 +66,7 @@ public class RecipeService {
 
         Recipe recipe = new Recipe(name, category, request.yieldQuantity(), request.yieldUnit(), request.prepTimeMinutes(), request.shelfLifeDays());
         recipe.replaceItems(drafts);
-        return RecipeDetailResponse.from(recipes.saveAndFlush(recipe));
+        return RecipeDetailResponse.from(saveOrConflict(recipe));
     }
 
     public RecipeDetailResponse update(UUID id, UpdateRecipeRequest request) {
@@ -88,7 +89,7 @@ public class RecipeService {
         if (recipe.replaceItems(drafts)) {
             auditingHandler.markModified(recipe);
         }
-        return RecipeDetailResponse.from(recipes.saveAndFlush(recipe));
+        return RecipeDetailResponse.from(saveOrConflict(recipe));
     }
 
     public RecipeDetailResponse archive(UUID id) {
@@ -117,6 +118,15 @@ public class RecipeService {
                 items.stream().map(RecipeItemResponse::cost).toList(),
                 Scale.quantity(request.yieldQuantity()));
         return new RecipeSimulationResponse(items, summary.totalCost(), summary.costPerYieldUnit());
+    }
+
+    private Recipe saveOrConflict(Recipe recipe) {
+        try {
+            return recipes.saveAndFlush(recipe);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.RECIPE_ALREADY_EXISTS,
+                    "A recipe with this name already exists.");
+        }
     }
 
     private Recipe load(UUID id) {

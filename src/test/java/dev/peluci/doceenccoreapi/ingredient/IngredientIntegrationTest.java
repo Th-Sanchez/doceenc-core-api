@@ -69,7 +69,7 @@ public class IngredientIntegrationTest {
 
     @Test
     void createDerivesTheUnitPriceAndRecordsTheFirstPurchase() throws Exception {
-        String body = doPost(BASE, ingredientJson("Farinha de trigo", "Dona Benta", flours, "GRAM",
+        String body = doPost(BASE, ingredientJson("  Farinha de trigo  ", "Dona Benta", flours, "GRAM",
                 "4.99", "1", "KG", "2026-10-01"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.name").value("Farinha de trigo"))
