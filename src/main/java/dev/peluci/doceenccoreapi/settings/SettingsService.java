@@ -26,9 +26,17 @@ public class SettingsService {
         return new TargetMargins(current.getTargetMarginRetail(), current.getTargetMarginWholesale());
     }
 
+    @Transactional(readOnly = true)
+    public PricingSettings pricing() {
+        Settings current = load();
+        return new PricingSettings(
+                new TargetMargins(current.getTargetMarginRetail(), current.getTargetMarginWholesale()),
+                current.getHourlyLaborRate());
+    }
+
     public SettingsResponse update(UpdateSettingsRequest request) {
         Settings current = load();
-        current.changeTargetMargins(request.targetMarginRetail(), request.targetMarginWholesale());
+        current.update(request.targetMarginRetail(), request.targetMarginWholesale(), request.hourlyLaborRate());
         return SettingsResponse.from(settings.saveAndFlush(current));
     }
 

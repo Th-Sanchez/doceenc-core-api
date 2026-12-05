@@ -14,8 +14,8 @@ import dev.peluci.doceenccoreapi.product.dto.SimulateProductRequest;
 import dev.peluci.doceenccoreapi.product.dto.UpdateProductRequest;
 import dev.peluci.doceenccoreapi.recipe.Recipe;
 import dev.peluci.doceenccoreapi.recipe.RecipeRepository;
+import dev.peluci.doceenccoreapi.settings.PricingSettings;
 import dev.peluci.doceenccoreapi.settings.SettingsService;
-import dev.peluci.doceenccoreapi.settings.TargetMargins;
 import dev.peluci.doceenccoreapi.shared.error.ApiException;
 import dev.peluci.doceenccoreapi.shared.error.ErrorCode;
 import dev.peluci.doceenccoreapi.shared.numeric.Scale;
@@ -52,9 +52,9 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public List<ProductSummaryResponse> list() {
-        TargetMargins margins = settings.targetMargins();
+        PricingSettings pricing = settings.pricing();
         return products.findAllWithRecipe().stream()
-                .map(product -> ProductSummaryResponse.from(product, margins))
+                .map(product -> ProductSummaryResponse.from(product, pricing))
                 .toList();
     }
 
@@ -69,7 +69,7 @@ public class ProductService {
         Recipe recipe = resolveRecipe(request.recipeId(), null);
         List<ItemDraft> drafts = resolveDrafts(request.items(), Set.of());
 
-        Product product = new Product(name, recipe, request.recipeQuantity(),
+        Product product = new Product(name, recipe, request.recipeQuantity(), request.recipeQuantityMode(),
                 request.retailPrice(), request.wholesalePrice());
         product.replaceItems(drafts);
         return detail(products.saveAndFlush(product));
@@ -91,7 +91,8 @@ public class ProductService {
                 .collect(Collectors.toSet());
         List<ItemDraft> drafts = resolveDrafts(request.items(), currentIngredientIds);
 
-        product.update(name, recipe, request.recipeQuantity(), request.retailPrice(), request.wholesalePrice());
+        product.update(name, recipe, request.recipeQuantity(), request.recipeQuantityMode(),
+                request.retailPrice(), request.wholesalePrice());
         if (product.replaceItems(drafts)) {
             auditingHandler.markModified(product);
         }
@@ -125,18 +126,25 @@ public class ProductService {
                 .sorted(ProductItemResponse.byIngredientName())
                 .toList();
 
+        PricingSettings pricing = settings.pricing();
+        RecipeQuantityMode quantityMode = request.recipeQuantityMode() != null
+                ? request.recipeQuantityMode()
+                : RecipeQuantityMode.YIELD_UNIT;
         UnitCost cost = ProductPricingCalculator.unitCost(
                 recipe.cost().totalCost(),
                 recipe.getYieldQuantity(),
                 Scale.quantity(request.recipeQuantity()),
-                items.stream().map(ProductItemResponse::cost).toList());
+                quantityMode,
+                items.stream().map(ProductItemResponse::cost).toList(),
+                recipe.getPrepTimeMinutes(),
+                pricing.hourlyLaborRate());
 
-        return ProductSimulationResponse.of(recipe, items, cost,
-                request.retailPrice(), request.wholesalePrice(), settings.targetMargins());
+        return ProductSimulationResponse.of(recipe, quantityMode, items, cost,
+                request.retailPrice(), request.wholesalePrice(), pricing);
     }
 
     private ProductDetailResponse detail(Product product) {
-        return ProductDetailResponse.from(product, settings.targetMargins());
+        return ProductDetailResponse.from(product, settings.pricing());
     }
 
     private Product load(UUID id) {

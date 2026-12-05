@@ -160,7 +160,7 @@ public class ProductIntegrationTest {
         doGet(BASE + "/" + id).andExpect(jsonPath("$.retail.status").value("BELOW_TARGET"));
 
         doPut("/api/v1/settings", """
-                {"targetMarginRetail":30.00,"targetMarginWholesale":10.00}""")
+                {"targetMarginRetail":30.00,"targetMarginWholesale":10.00,"hourlyLaborRate":0.00}""")
                 .andExpect(status().isOk());
 
         doGet(BASE + "/" + id)
@@ -168,6 +168,63 @@ public class ProductIntegrationTest {
                 .andExpect(jsonPath("$.retail.status").value("ON_TARGET"))
                 .andExpect(jsonPath("$.retail.suggestedPrice").value(10.72))
                 .andExpect(jsonPath("$.wholesale.status").value("ON_TARGET"));
+    }
+
+    @Test
+    void laborCostComesFromRecipePrepTimeAndSupportsYieldUnitAndBatchModes() throws Exception {
+        doPut("/api/v1/settings", """
+                {"targetMarginRetail":50.00,"targetMarginWholesale":35.00,"hourlyLaborRate":20.00}""")
+                .andExpect(status().isOk());
+
+        // Recipe with 120 min (2h) prep time -> R$ 40.00 batch labor across 10 units = R$ 4.00/un
+        String recipeBody = doPost("/api/v1/recipes", """
+                {"name":"Bolo com preparo","categoryId":"%s","yieldQuantity":10,"yieldUnit":"UNIT",
+                "prepTimeMinutes":120,"items":[{"ingredientId":"%s","quantity":1000}]}"""
+                .formatted(cakes, mix))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        UUID timedRecipe = UUID.fromString(JsonPath.read(recipeBody, "$.id"));
+
+        // Mode YIELD_UNIT: 1 unit sold -> R$ 6.80 recipe + R$ 4.00 labor + R$ 0.70 pot = R$ 11.50
+        String created = doPost(BASE, """
+                {"name":"Bolo unitário","recipeId":"%s","recipeQuantity":1,"recipeQuantityMode":"YIELD_UNIT","retailPrice":25.00,"items":[%s]}"""
+                .formatted(timedRecipe, item(pot, "1")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.recipeQuantityMode").value("YIELD_UNIT"))
+                .andExpect(jsonPath("$.recipe.prepTimeMinutes").value(120))
+                .andExpect(jsonPath("$.cost.recipeCost").value(6.8))
+                .andExpect(jsonPath("$.cost.extrasCost").value(0.7))
+                .andExpect(jsonPath("$.cost.laborCost").value(4.0))
+                .andExpect(jsonPath("$.cost.batchLaborCost").value(40.0))
+                .andExpect(jsonPath("$.cost.hourlyLaborRate").value(20.0))
+                .andExpect(jsonPath("$.cost.batchYieldUnits").value(10.0))
+                .andExpect(jsonPath("$.cost.totalCost").value(11.5))
+                .andExpect(jsonPath("$.retail.suggestedPrice").value(23.0))
+                .andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(created, "$.id");
+
+        // Mode BATCH: 1 full recipe -> R$ 68.00 recipe + R$ 40.00 labor = R$ 108.00
+        doPost(BASE + "/simulation", """
+                {"recipeId":"%s","recipeQuantity":1,"recipeQuantityMode":"BATCH","retailPrice":250.00,"items":[]}"""
+                .formatted(timedRecipe))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recipeQuantityMode").value("BATCH"))
+                .andExpect(jsonPath("$.cost.recipeCost").value(68.0))
+                .andExpect(jsonPath("$.cost.laborCost").value(40.0))
+                .andExpect(jsonPath("$.cost.batchLaborCost").value(40.0))
+                .andExpect(jsonPath("$.cost.batchYieldUnits").value(1.0))
+                .andExpect(jsonPath("$.cost.totalCost").value(108.0));
+
+        // Updating hourly labor rate recalculates existing products immediately
+        doPut("/api/v1/settings", """
+                {"targetMarginRetail":50.00,"targetMarginWholesale":35.00,"hourlyLaborRate":30.00}""")
+                .andExpect(status().isOk());
+
+        doGet(BASE + "/" + id)
+                .andExpect(jsonPath("$.cost.laborCost").value(6.0))
+                .andExpect(jsonPath("$.cost.batchLaborCost").value(60.0))
+                .andExpect(jsonPath("$.cost.hourlyLaborRate").value(30.0))
+                .andExpect(jsonPath("$.cost.totalCost").value(13.5));
     }
 
     @Test

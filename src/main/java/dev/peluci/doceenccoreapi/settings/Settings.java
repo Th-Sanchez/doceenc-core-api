@@ -27,12 +27,27 @@ public class Settings extends AuditableEntity {
     @Column(name = "target_margin_wholesale", nullable = false, precision = 5, scale = Scale.PERCENTAGE)
     private BigDecimal targetMarginWholesale;
 
+    @Column(name = "hourly_labor_rate", nullable = false, precision = 12, scale = Scale.MONEY)
+    private BigDecimal hourlyLaborRate = BigDecimal.ZERO;
+
     protected Settings() {
     }
 
-    public void changeTargetMargins(BigDecimal retail, BigDecimal wholesale) {
+    public void update(BigDecimal retail, BigDecimal wholesale, BigDecimal hourlyLaborRate) {
         this.targetMarginRetail = normalizeMargin(retail, "targetMarginRetail");
         this.targetMarginWholesale = normalizeMargin(wholesale, "targetMarginWholesale");
+        this.hourlyLaborRate = normalizeHourlyLaborRate(hourlyLaborRate);
+    }
+
+    private static BigDecimal normalizeHourlyLaborRate(BigDecimal value) {
+        Objects.requireNonNull(value, "hourlyLaborRate");
+        BigDecimal normalized = Scale.money(value);
+
+        if (normalized.signum() < 0) {
+            throw new IllegalArgumentException("hourlyLaborRate must not be negative");
+        }
+
+        return normalized;
     }
 
     private static BigDecimal normalizeMargin(BigDecimal value, String name) {
@@ -56,5 +71,9 @@ public class Settings extends AuditableEntity {
 
     public BigDecimal getTargetMarginWholesale() {
         return targetMarginWholesale;
+    }
+
+    public BigDecimal getHourlyLaborRate() {
+        return hourlyLaborRate;
     }
 }

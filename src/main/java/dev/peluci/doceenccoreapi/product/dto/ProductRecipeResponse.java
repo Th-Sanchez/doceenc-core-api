@@ -15,6 +15,7 @@ public record ProductRecipeResponse(
         @Schema(requiredMode = REQUIRED) boolean active,
         @Schema(requiredMode = REQUIRED) BigDecimal yieldQuantity,
         @Schema(requiredMode = REQUIRED) BaseUnit yieldUnit,
+        @Schema(requiredMode = REQUIRED, nullable = true) Integer prepTimeMinutes,
         @Schema(requiredMode = REQUIRED) BigDecimal costPerYieldUnit) {
 
     public static ProductRecipeResponse from(Recipe recipe) {
@@ -24,6 +25,7 @@ public record ProductRecipeResponse(
                 recipe.isActive(),
                 recipe.getYieldQuantity(),
                 recipe.getYieldUnit(),
+                recipe.getPrepTimeMinutes(),
                 recipe.cost().costPerYieldUnit());
     }
 

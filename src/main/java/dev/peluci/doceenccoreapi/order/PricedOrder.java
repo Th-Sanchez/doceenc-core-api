@@ -19,22 +19,22 @@ public record PricedOrder(Order order, PriceChannel channel, List<PricedLine> li
                              BigDecimal subtotal, LineIssue issue) {
     }
 
-    public static PricedOrder of(Order order) {
-        return order.isPending() ? live(order) : frozen(order);
+    public static PricedOrder of(Order order, BigDecimal hourlyLaborRate) {
+        return order.isPending() ? live(order, hourlyLaborRate) : frozen(order);
     }
 
-    public static BigDecimal totalOf(Order order) {
-        return order.isPending() ? live(order).total() : order.getTotalAmount();
+    public static BigDecimal totalOf(Order order, BigDecimal hourlyLaborRate) {
+        return order.isPending() ? live(order, hourlyLaborRate).total() : order.getTotalAmount();
     }
 
-    private static PricedOrder live(Order order) {
+    private static PricedOrder live(Order order, BigDecimal hourlyLaborRate) {
         PriceChannel channel = channelOf(order.getCustomer());
 
         List<OrderItem> priceable = order.getItems().stream()
                 .filter(item -> item.getProduct().isActive())
                 .toList();
         Result result = OrderPricingCalculator.calculate(channel,
-                priceable.stream().map(PricedOrder::calculatorItem).toList());
+                priceable.stream().map(item -> calculatorItem(item, hourlyLaborRate)).toList());
 
         Map<OrderItem, Line> lineByItem = new IdentityHashMap<>();
         for (int i = 0; i < priceable.size(); i++) {
@@ -71,13 +71,13 @@ public record PricedOrder(Order order, PriceChannel channel, List<PricedLine> li
         return item.getProductName() != null ? item.getProductName() : item.getProduct().getName();
     }
 
-    private static Item calculatorItem(OrderItem item) {
-        return itemFor(item.getProduct(), item.getQuantity());
+    private static Item calculatorItem(OrderItem item, BigDecimal hourlyLaborRate) {
+        return itemFor(item.getProduct(), item.getQuantity(), hourlyLaborRate);
     }
 
-    static Item itemFor(Product product, int quantity) {
+    static Item itemFor(Product product, int quantity, BigDecimal hourlyLaborRate) {
         return new Item(product.getRetailPrice(), product.getWholesalePrice(),
-                product.unitCost().total(), quantity);
+                product.unitCost(hourlyLaborRate).total(), quantity);
     }
 
     static PriceChannel channelOf(Customer customer) {

@@ -15,7 +15,9 @@ public final class ProductPricingCalculator {
         ON_TARGET
     }
 
-    public record UnitCost(BigDecimal recipePortion, BigDecimal extras, BigDecimal total) {
+    public record UnitCost(BigDecimal recipePortion, BigDecimal extras, BigDecimal labor,
+                           BigDecimal batchLabor, BigDecimal hourlyLaborRate, BigDecimal batchYieldUnits,
+                           BigDecimal total) {
     }
 
     public record ChannelPricing(BigDecimal price, BigDecimal grossProfit, BigDecimal marginPercent,
@@ -23,14 +25,25 @@ public final class ProductPricingCalculator {
     }
 
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+    private static final BigDecimal MINUTES_PER_HOUR = BigDecimal.valueOf(60);
 
     private ProductPricingCalculator() {
     }
 
     public static UnitCost unitCost(BigDecimal recipeTotalCost, BigDecimal recipeYieldQuantity,
                                     BigDecimal recipeQuantity, Collection<BigDecimal> extraItemCosts) {
+        return unitCost(recipeTotalCost, recipeYieldQuantity, recipeQuantity, RecipeQuantityMode.YIELD_UNIT,
+                extraItemCosts, null, BigDecimal.ZERO);
+    }
+
+    public static UnitCost unitCost(BigDecimal recipeTotalCost, BigDecimal recipeYieldQuantity,
+                                    BigDecimal recipeQuantity, RecipeQuantityMode quantityMode,
+                                    Collection<BigDecimal> extraItemCosts,
+                                    Integer recipePrepTimeMinutes, BigDecimal hourlyLaborRate) {
         Objects.requireNonNull(recipeTotalCost, "recipeTotalCost");
+        Objects.requireNonNull(quantityMode, "quantityMode");
         Objects.requireNonNull(extraItemCosts, "extraItemCosts");
+        Objects.requireNonNull(hourlyLaborRate, "hourlyLaborRate");
 
         requirePositive(recipeYieldQuantity, "recipeYieldQuantity");
         requirePositive(recipeQuantity, "recipeQuantity");
@@ -38,10 +51,44 @@ public final class ProductPricingCalculator {
         if (recipeTotalCost.signum() < 0) {
             throw new IllegalArgumentException("recipeTotalCost must not be negative");
         }
+        if (hourlyLaborRate.signum() < 0) {
+            throw new IllegalArgumentException("hourlyLaborRate must not be negative");
+        }
+        if (recipePrepTimeMinutes != null && recipePrepTimeMinutes <= 0) {
+            throw new IllegalArgumentException("recipePrepTimeMinutes must be positive");
+        }
 
-        BigDecimal recipePortion = Scale.money(Scale.divide(recipeTotalCost.multiply(recipeQuantity), recipeYieldQuantity));
+        BigDecimal recipePortion = switch (quantityMode) {
+            case YIELD_UNIT -> Scale.money(Scale.divide(recipeTotalCost.multiply(recipeQuantity), recipeYieldQuantity));
+            case BATCH -> Scale.money(recipeTotalCost.multiply(recipeQuantity));
+        };
         BigDecimal extras = Scale.money(extraItemCosts.stream().reduce(BigDecimal.ZERO, BigDecimal::add));
-        return new UnitCost(recipePortion, extras, recipePortion.add(extras));
+        BigDecimal normalizedRate = Scale.money(hourlyLaborRate);
+        BigDecimal batchYieldUnits = switch (quantityMode) {
+            case YIELD_UNIT -> Scale.quantity(Scale.divide(recipeYieldQuantity, recipeQuantity));
+            case BATCH -> Scale.quantity(Scale.divide(BigDecimal.ONE, recipeQuantity));
+        };
+
+        BigDecimal batchLabor;
+        BigDecimal labor;
+        if (recipePrepTimeMinutes == null || normalizedRate.signum() == 0) {
+            batchLabor = Scale.money(BigDecimal.ZERO);
+            labor = Scale.money(BigDecimal.ZERO);
+        } else {
+            BigDecimal minutes = BigDecimal.valueOf(recipePrepTimeMinutes);
+            batchLabor = Scale.money(Scale.divide(normalizedRate.multiply(minutes), MINUTES_PER_HOUR));
+            labor = switch (quantityMode) {
+                case YIELD_UNIT -> Scale.money(Scale.divide(
+                        normalizedRate.multiply(minutes).multiply(recipeQuantity),
+                        MINUTES_PER_HOUR.multiply(recipeYieldQuantity)));
+                case BATCH -> Scale.money(Scale.divide(
+                        normalizedRate.multiply(minutes).multiply(recipeQuantity),
+                        MINUTES_PER_HOUR));
+            };
+        }
+
+        return new UnitCost(recipePortion, extras, labor, batchLabor, normalizedRate, batchYieldUnits,
+                recipePortion.add(extras).add(labor));
     }
 
     public static ChannelPricing channel(BigDecimal unitCost, BigDecimal price, BigDecimal targetMarginPercent) {

@@ -8,6 +8,8 @@ import dev.peluci.doceenccoreapi.shared.persistence.AuditableEntity;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -50,6 +52,10 @@ public class Product extends AuditableEntity {
     @Column(name = "recipe_quantity", nullable = false, precision = 14, scale = Scale.QUANTITY)
     private BigDecimal recipeQuantity;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "recipe_quantity_mode", nullable = false, length = 16)
+    private RecipeQuantityMode recipeQuantityMode = RecipeQuantityMode.YIELD_UNIT;
+
     @Column(name = "retail_price", precision = 12, scale = Scale.MONEY)
     private BigDecimal retailPrice;
 
@@ -65,12 +71,12 @@ public class Product extends AuditableEntity {
     protected Product() {
     }
 
-    public Product(String name, Recipe recipe, BigDecimal recipeQuantity,
+    public Product(String name, Recipe recipe, BigDecimal recipeQuantity, RecipeQuantityMode recipeQuantityMode,
                    BigDecimal retailPrice, BigDecimal wholesalePrice) {
-        update(name, recipe, recipeQuantity, retailPrice, wholesalePrice);
+        update(name, recipe, recipeQuantity, recipeQuantityMode, retailPrice, wholesalePrice);
     }
 
-    public void update(String name, Recipe recipe, BigDecimal recipeQuantity,
+    public void update(String name, Recipe recipe, BigDecimal recipeQuantity, RecipeQuantityMode recipeQuantityMode,
                        BigDecimal retailPrice, BigDecimal wholesalePrice) {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(recipe, "recipe");
@@ -83,6 +89,7 @@ public class Product extends AuditableEntity {
         this.name = name;
         this.recipe = recipe;
         this.recipeQuantity = recipeQuantity;
+        this.recipeQuantityMode = recipeQuantityMode != null ? recipeQuantityMode : RecipeQuantityMode.YIELD_UNIT;
         this.retailPrice = normalizePrice(retailPrice, "retailPrice");
         this.wholesalePrice = normalizePrice(wholesalePrice, "wholesalePrice");
     }
@@ -131,12 +138,15 @@ public class Product extends AuditableEntity {
         return changed;
     }
 
-    public UnitCost unitCost() {
+    public UnitCost unitCost(BigDecimal hourlyLaborRate) {
         return ProductPricingCalculator.unitCost(
                 recipe.cost().totalCost(),
                 recipe.getYieldQuantity(),
                 recipeQuantity,
-                items.stream().map(ProductItem::cost).toList());
+                recipeQuantityMode,
+                items.stream().map(ProductItem::cost).toList(),
+                recipe.getPrepTimeMinutes(),
+                hourlyLaborRate);
     }
 
     public int archivedIngredientCount() {
@@ -167,6 +177,10 @@ public class Product extends AuditableEntity {
 
     public BigDecimal getRecipeQuantity() {
         return recipeQuantity;
+    }
+
+    public RecipeQuantityMode getRecipeQuantityMode() {
+        return recipeQuantityMode;
     }
 
     public BigDecimal getRetailPrice() {

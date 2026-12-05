@@ -1,5 +1,6 @@
 package dev.peluci.doceenccoreapi.product.dto;
 
+import dev.peluci.doceenccoreapi.product.RecipeQuantityMode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
@@ -15,6 +16,7 @@ public record CreateProductRequest(
         @NotBlank @Size(max = 120) String name,
         @NotNull UUID recipeId,
         @NotNull @Positive @Digits(integer = 10, fraction = 4) BigDecimal recipeQuantity,
+        RecipeQuantityMode recipeQuantityMode,
         @Positive @Digits(integer = 10, fraction = 2) BigDecimal retailPrice,
         @Positive @Digits(integer = 10, fraction = 2) BigDecimal wholesalePrice,
         @NotNull @Valid List<ProductItemRequest> items) {

@@ -70,6 +70,90 @@ public class ProductPricingCalculatorTest {
                     .isInstanceOf(IllegalArgumentException.class);
         }
 
+        @Test
+        void splitsBatchLaborAcrossTheUnitsProducedByOneBatch() {
+            // 4h (240 min) at R$ 20/h = R$ 80 for a batch of 40 units -> R$ 2.00 per unit
+            UnitCost cost = ProductPricingCalculator.unitCost(
+                    bd("120.00"), bd("40"), bd("1"), RecipeQuantityMode.YIELD_UNIT,
+                    List.of(bd("0.50")), 240, bd("20.00"));
+
+            assertThat(cost.recipePortion()).isEqualTo(bd("3.00"));
+            assertThat(cost.extras()).isEqualTo(bd("0.50"));
+            assertThat(cost.labor()).isEqualTo(bd("2.00"));
+            assertThat(cost.batchLabor()).isEqualTo(bd("80.00"));
+            assertThat(cost.hourlyLaborRate()).isEqualTo(bd("20.00"));
+            assertThat(cost.batchYieldUnits()).isEqualTo(bd("40.0000"));
+            assertThat(cost.total()).isEqualTo(bd("5.50"));
+        }
+
+        @Test
+        void splitsBatchLaborUsingSingleDivisionForBoxOfSixBrigadeiros() {
+            // 90 min (1.5h) at R$ 20/h = R$ 30 for 100 brigadeiros -> 6 brigadeiros = R$ 1.80 exact
+            UnitCost cost = ProductPricingCalculator.unitCost(
+                    bd("72.00"), bd("100"), bd("6"), RecipeQuantityMode.YIELD_UNIT,
+                    List.of(bd("2.50")), 90, bd("20.00"));
+
+            assertThat(cost.recipePortion()).isEqualTo(bd("4.32"));
+            assertThat(cost.labor()).isEqualTo(bd("1.80"));
+            assertThat(cost.batchLabor()).isEqualTo(bd("30.00"));
+            assertThat(cost.batchYieldUnits()).isEqualTo(bd("16.6667"));
+            assertThat(cost.total()).isEqualTo(bd("8.62"));
+        }
+
+        @Test
+        void calculatesCostByWholeRecipesWhenModeIsBatch() {
+            // Brigadeiro recipe yields 12 units at R$ 23.99 and takes 30 min (R$ 10 at R$ 20/h)
+            // Selling 1 full recipe -> R$ 23.99 + R$ 10.00 = R$ 33.99
+            UnitCost oneBatch = ProductPricingCalculator.unitCost(
+                    bd("23.99"), bd("12"), bd("1"), RecipeQuantityMode.BATCH,
+                    List.of(), 30, bd("20.00"));
+
+            assertThat(oneBatch.recipePortion()).isEqualTo(bd("23.99"));
+            assertThat(oneBatch.labor()).isEqualTo(bd("10.00"));
+            assertThat(oneBatch.batchLabor()).isEqualTo(bd("10.00"));
+            assertThat(oneBatch.batchYieldUnits()).isEqualTo(bd("1.0000"));
+            assertThat(oneBatch.total()).isEqualTo(bd("33.99"));
+
+            // Selling 10 units in YIELD_UNIT mode -> 10/12 of recipe and labor
+            UnitCost tenUnits = ProductPricingCalculator.unitCost(
+                    bd("23.99"), bd("12"), bd("10"), RecipeQuantityMode.YIELD_UNIT,
+                    List.of(), 30, bd("20.00"));
+
+            assertThat(tenUnits.recipePortion()).isEqualTo(bd("19.99"));
+            assertThat(tenUnits.labor()).isEqualTo(bd("8.33"));
+            assertThat(tenUnits.total()).isEqualTo(bd("28.32"));
+        }
+
+        @Test
+        void laborIsZeroWhenMinutesMissingOrHourlyRateIsZero() {
+            UnitCost withoutMinutes = ProductPricingCalculator.unitCost(
+                    bd("68.00"), bd("10"), bd("1"), RecipeQuantityMode.YIELD_UNIT,
+                    List.of(bd("0.70")), null, bd("20.00"));
+            assertThat(withoutMinutes.labor()).isEqualTo(bd("0.00"));
+            assertThat(withoutMinutes.batchLabor()).isEqualTo(bd("0.00"));
+            assertThat(withoutMinutes.total()).isEqualTo(bd("7.50"));
+
+            UnitCost withZeroRate = ProductPricingCalculator.unitCost(
+                    bd("68.00"), bd("10"), bd("1"), RecipeQuantityMode.YIELD_UNIT,
+                    List.of(bd("0.70")), 240, bd("0.00"));
+            assertThat(withZeroRate.labor()).isEqualTo(bd("0.00"));
+            assertThat(withZeroRate.batchLabor()).isEqualTo(bd("0.00"));
+            assertThat(withZeroRate.total()).isEqualTo(bd("7.50"));
+        }
+
+        @Test
+        void rejectsInvalidLaborInputs() {
+            assertThatThrownBy(() -> ProductPricingCalculator.unitCost(
+                    bd("10.00"), bd("10"), bd("1"), RecipeQuantityMode.YIELD_UNIT, List.of(), 0, bd("20.00")))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> ProductPricingCalculator.unitCost(
+                    bd("10.00"), bd("10"), bd("1"), RecipeQuantityMode.YIELD_UNIT, List.of(), -30, bd("20.00")))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> ProductPricingCalculator.unitCost(
+                    bd("10.00"), bd("10"), bd("1"), RecipeQuantityMode.YIELD_UNIT, List.of(), 60, bd("-1.00")))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
     }
 
     @Nested

@@ -1,7 +1,8 @@
 package dev.peluci.doceenccoreapi.product.dto;
 
 import dev.peluci.doceenccoreapi.product.Product;
-import dev.peluci.doceenccoreapi.settings.TargetMargins;
+import dev.peluci.doceenccoreapi.product.RecipeQuantityMode;
+import dev.peluci.doceenccoreapi.settings.PricingSettings;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
@@ -18,6 +19,7 @@ public record ProductDetailResponse(
         @Schema(requiredMode = REQUIRED) boolean active,
         @Schema(requiredMode = REQUIRED) ProductRecipeResponse recipe,
         @Schema(requiredMode = REQUIRED) BigDecimal recipeQuantity,
+        @Schema(requiredMode = REQUIRED) RecipeQuantityMode recipeQuantityMode,
         @Schema(requiredMode = REQUIRED) List<ProductItemResponse> items,
         @Schema(requiredMode = REQUIRED) int archivedIngredientCount,
         @Schema(requiredMode = REQUIRED) ProductCostResponse cost,
@@ -26,8 +28,8 @@ public record ProductDetailResponse(
         @Schema(requiredMode = REQUIRED) Instant createdAt,
         @Schema(requiredMode = REQUIRED) Instant updatedAt) {
 
-    public static ProductDetailResponse from(Product product, TargetMargins margins) {
-        UnitCost cost = product.unitCost();
+    public static ProductDetailResponse from(Product product, PricingSettings pricing) {
+        UnitCost cost = product.unitCost(pricing.hourlyLaborRate());
         List<ProductItemResponse> items = product.getItems().stream()
                 .map(item -> ProductItemResponse.of(item.getIngredient(), item.getQuantity()))
                 .sorted(ProductItemResponse.byIngredientName())
@@ -38,11 +40,12 @@ public record ProductDetailResponse(
                 product.isActive(),
                 ProductRecipeResponse.from(product.getRecipe()),
                 product.getRecipeQuantity(),
+                product.getRecipeQuantityMode(),
                 items,
                 product.archivedIngredientCount(),
                 ProductCostResponse.from(cost),
-                ChannelPricingResponse.of(cost.total(), product.getRetailPrice(), margins.retail()),
-                ChannelPricingResponse.of(cost.total(), product.getWholesalePrice(), margins.wholesale()),
+                ChannelPricingResponse.of(cost.total(), product.getRetailPrice(), pricing.margins().retail()),
+                ChannelPricingResponse.of(cost.total(), product.getWholesalePrice(), pricing.margins().wholesale()),
                 product.getCreatedAt(),
                 product.getUpdatedAt());
     }

@@ -15,6 +15,7 @@ import dev.peluci.doceenccoreapi.payment.PaymentService;
 import dev.peluci.doceenccoreapi.payment.PaymentSummaryCalculator;
 import dev.peluci.doceenccoreapi.payment.dto.PaymentRequest;
 import dev.peluci.doceenccoreapi.product.Product;
+import dev.peluci.doceenccoreapi.product.ProductCostResolver;
 import dev.peluci.doceenccoreapi.product.ProductRepository;
 import dev.peluci.doceenccoreapi.shared.PageResponse;
 import dev.peluci.doceenccoreapi.shared.error.ApiException;
@@ -54,8 +55,9 @@ public class OrderService {
     private final Clock clock;
     private final OrderDetailAssembler assembler;
     private final PaymentService payments;
+    private final ProductCostResolver productCosts;
 
-    public OrderService(OrderRepository orders, CustomerRepository customers, ProductRepository products, AuditingHandler auditingHandler, Clock clock, OrderDetailAssembler assembler, PaymentService payments) {
+    public OrderService(OrderRepository orders, CustomerRepository customers, ProductRepository products, AuditingHandler auditingHandler, Clock clock, OrderDetailAssembler assembler, PaymentService payments, ProductCostResolver productCosts) {
         this.orders = orders;
         this.customers = customers;
         this.products = products;
@@ -63,6 +65,7 @@ public class OrderService {
         this.clock = clock;
         this.assembler = assembler;
         this.payments = payments;
+        this.productCosts = productCosts;
     }
 
     @Transactional(readOnly = true)
@@ -83,8 +86,11 @@ public class OrderService {
         Page<Order> found = orders.findAll(OrderSpecifications.matching(filter),
                 PageRequest.of(page, size, LIST_ORDER));
         Map<UUID, PaymentSummaryCalculator.Summary> summaries = paymentSummaries(found.getContent());
+        BigDecimal hourlyLaborRate = found.getContent().stream().anyMatch(Order::isPending)
+                ? productCosts.hourlyLaborRate()
+                : BigDecimal.ZERO;
         return PageResponse.from(found, order -> OrderSummaryResponse.from(order,
-                PricedOrder.totalOf(order), summaries.get(order.getId())));
+                PricedOrder.totalOf(order, hourlyLaborRate), summaries.get(order.getId())));
     }
 
     @Transactional(readOnly = true)
@@ -114,8 +120,9 @@ public class OrderService {
             }
         }
 
+        BigDecimal hourlyLaborRate = productCosts.hourlyLaborRate();
         OrderPricingCalculator.Result result = OrderPricingCalculator.calculate(channel, priceable.stream()
-                .map(i -> PricedOrder.itemFor(byId.get(items.get(i).productId()), items.get(i).quantity()))
+                .map(i -> PricedOrder.itemFor(byId.get(items.get(i).productId()), items.get(i).quantity(), hourlyLaborRate))
                 .toList());
 
         List<OrderSimulationResponse.ItemResponse> lines = new ArrayList<>();
@@ -155,7 +162,7 @@ public class OrderService {
                 request.deliveryDate(), blankToNull(request.notes()));
         order.replaceItems(drafts);
 
-        assertLinesUsable(PricedOrder.of(order));
+        assertLinesUsable(PricedOrder.of(order, productCosts.hourlyLaborRate()));
         return detail(save(order));
     }
 
@@ -170,7 +177,7 @@ public class OrderService {
                 request.deliveryDate(), blankToNull(request.notes()));
         boolean itemsChanged = order.replaceItems(drafts);
 
-        assertLinesUsable(PricedOrder.of(order));
+        assertLinesUsable(PricedOrder.of(order, productCosts.hourlyLaborRate()));
         if (itemsChanged) {
             auditingHandler.markModified(order);
         }
@@ -182,7 +189,7 @@ public class OrderService {
         order.assertCanConfirm();
         requireActive(order.getCustomer());
 
-        PricedOrder priced = PricedOrder.of(order);
+        PricedOrder priced = PricedOrder.of(order, productCosts.hourlyLaborRate());
         assertLinesUsable(priced);
 
         order.confirm(clock.instant(), priced.channel(), priced.calculation());

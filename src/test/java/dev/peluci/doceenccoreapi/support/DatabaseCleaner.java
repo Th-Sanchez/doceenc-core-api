@@ -8,7 +8,7 @@ import java.util.stream.Collectors;
 public class DatabaseCleaner {
 
     private static final String RESET_SETTINGS = """
-            UPDATE settings SET target_margin_retail = 50.00, target_margin_wholesale = 35.00""";
+            UPDATE settings SET target_margin_retail = 50.00, target_margin_wholesale = 35.00, hourly_labor_rate = 0.00""";
 
     private final JdbcTemplate jdbc;
     private String truncateStatement;

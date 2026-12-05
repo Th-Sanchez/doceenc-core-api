@@ -5,6 +5,7 @@ import dev.peluci.doceenccoreapi.customer.CustomerRepository;
 import dev.peluci.doceenccoreapi.customer.CustomerType;
 import dev.peluci.doceenccoreapi.payment.PaymentMethod;
 import dev.peluci.doceenccoreapi.payment.PaymentService;
+import dev.peluci.doceenccoreapi.product.ProductCostResolver;
 import dev.peluci.doceenccoreapi.product.ProductRepository;
 import dev.peluci.doceenccoreapi.shared.config.ClockConfig;
 import dev.peluci.doceenccoreapi.shared.error.ApiException;
@@ -32,7 +33,7 @@ public class OrderServiceTest {
     private final OrderService service = new OrderService(orders, mock(CustomerRepository.class),
             mock(ProductRepository.class), mock(AuditingHandler.class),
             Clock.fixed(Instant.parse("2026-11-16T12:00:00Z"), ClockConfig.BUSINESS_ZONE), assembler,
-            mock(PaymentService.class));
+            mock(PaymentService.class), mock(ProductCostResolver.class));
 
     @Test
     void aVersionConflictOnSaveBecomesConcurrentModification() {

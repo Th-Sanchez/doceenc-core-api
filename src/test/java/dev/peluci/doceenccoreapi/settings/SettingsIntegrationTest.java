@@ -55,57 +55,68 @@ public class SettingsIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.targetMarginRetail").value(50.0))
                 .andExpect(jsonPath("$.targetMarginWholesale").value(35.0))
+                .andExpect(jsonPath("$.hourlyLaborRate").value(0.0))
                 .andExpect(jsonPath("$.updatedAt").exists());
     }
 
     @Test
-    void updateChangesBothTargetsAndTheyPersist() throws Exception {
-        doPut(BASE, targets("42.50", "30.00"))
+    void updateChangesTargetsAndHourlyLaborRateAndTheyPersist() throws Exception {
+        doPut(BASE, settingsJson("42.50", "30.00", "20.00"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.targetMarginRetail").value(42.5))
-                .andExpect(jsonPath("$.targetMarginWholesale").value(30.0));
+                .andExpect(jsonPath("$.targetMarginWholesale").value(30.0))
+                .andExpect(jsonPath("$.hourlyLaborRate").value(20.0));
 
         doGet(BASE)
                 .andExpect(jsonPath("$.targetMarginRetail").value(42.5))
-                .andExpect(jsonPath("$.targetMarginWholesale").value(30.0));
+                .andExpect(jsonPath("$.targetMarginWholesale").value(30.0))
+                .andExpect(jsonPath("$.hourlyLaborRate").value(20.0));
     }
 
     @Test
     void theBoundariesZeroAndNinetyNineNinetyNineAreAccepted() throws Exception {
-        doPut(BASE, targets("0.00", "99.99"))
+        doPut(BASE, settingsJson("0.00", "99.99", "0.00"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.targetMarginRetail").value(0.0))
-                .andExpect(jsonPath("$.targetMarginWholesale").value(99.99));
+                .andExpect(jsonPath("$.targetMarginWholesale").value(99.99))
+                .andExpect(jsonPath("$.hourlyLaborRate").value(0.0));
     }
 
     @Test
     void outOfRangeValuesExtraDecimalsAndMissingFieldsAreRejectedAndChangeNothing() throws Exception {
-        doPut(BASE, targets("100", "35.00"))
+        doPut(BASE, settingsJson("100", "35.00", "20.00"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.errors[?(@.field == 'targetMarginRetail')]").exists());
 
-        doPut(BASE, targets("50.00", "-1"))
+        doPut(BASE, settingsJson("50.00", "-1", "20.00"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[?(@.field == 'targetMarginWholesale')]").exists());
 
-        doPut(BASE, targets("50.123", "35.00"))
+        doPut(BASE, settingsJson("50.00", "35.00", "-0.01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[?(@.field == 'hourlyLaborRate')]").exists());
+
+        doPut(BASE, settingsJson("50.123", "35.00", "20.00"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 
         doPut(BASE, """
                 {"targetMarginRetail":50.00}""")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[?(@.field == 'targetMarginWholesale')]").exists());
+                .andExpect(jsonPath("$.errors[?(@.field == 'targetMarginWholesale')]").exists())
+                .andExpect(jsonPath("$.errors[?(@.field == 'hourlyLaborRate')]").exists());
 
         doGet(BASE)
                 .andExpect(jsonPath("$.targetMarginRetail").value(50.0))
-                .andExpect(jsonPath("$.targetMarginWholesale").value(35.0));
+                .andExpect(jsonPath("$.targetMarginWholesale").value(35.0))
+                .andExpect(jsonPath("$.hourlyLaborRate").value(0.0));
     }
 
-    private static String targets(String retail, String wholesale) {
+    private static String settingsJson(String retail, String wholesale, String hourlyLaborRate) {
         return """
-                {"targetMarginRetail":%s,"targetMarginWholesale":%s}""".formatted(retail, wholesale);
+                {"targetMarginRetail":%s,"targetMarginWholesale":%s,"hourlyLaborRate":%s}"""
+                .formatted(retail, wholesale, hourlyLaborRate);
     }
 
     private ResultActions doGet(String url) throws Exception {
