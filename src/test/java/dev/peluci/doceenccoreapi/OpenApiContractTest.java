@@ -32,7 +32,9 @@ public class OpenApiContractTest {
     private static final Path DOCS_OPENAPI = Path.of("docs", "openapi.json");
     private static final Set<String> EXTRA_RESPONSE_SCHEMAS = Set.of(
             "CategorySummary", "CustomerSummary", "TodayOrder", "Bucket", "Month", "Receivable",
-            "Summary", "ProductDemand", "RecipeDemand", "ShoppingIngredient"
+            "Summary", "ProductDemand", "RecipeDemand", "ShoppingIngredient",
+            "ReportSummary", "MonthlyPoint", "ChannelBreakdown", "PaymentMethodBreakdown",
+            "ProductPerformance", "CustomerPerformance"
     );
 
     @Autowired
@@ -58,6 +60,8 @@ public class OpenApiContractTest {
                 .andExpect(jsonPath("$.paths['/api/v1/auth/me'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/production'].get").exists())
                 .andExpect(jsonPath("$.components.schemas.ProductionPlanResponse").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/reports'].get").exists())
+                .andExpect(jsonPath("$.components.schemas.ReportResponse").exists())
                 .andExpect(jsonPath("$.components.schemas.OrderSimulationRequest").exists())
                 .andExpect(jsonPath("$.components.schemas.OrderSimulationResquest").doesNotExist());
     }
