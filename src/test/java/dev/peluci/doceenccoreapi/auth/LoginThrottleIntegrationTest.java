@@ -164,6 +164,17 @@ public class LoginThrottleIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM login_throttle WHERE email = 'old@example.com'", Integer.class)).isZero();
     }
 
+    @Test
+    void passwordSprayingFromOneIpLocksTheIpAcrossDifferentEmails() throws Exception {
+        for (int i = 0; i < 20; i++) {
+            login("spray-" + i + "@example.com", WRONG_PASSWORD).andExpect(status().isUnauthorized());
+        }
+
+        login("spray-20@example.com", WRONG_PASSWORD)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("TOO_MANY_LOGIN_ATTEMPTS"));
+    }
+
     private void failTimes(String email, int times) throws Exception {
         for (int i = 0; i < times; i++) {
             login(email, WRONG_PASSWORD).andExpect(status().isUnauthorized());

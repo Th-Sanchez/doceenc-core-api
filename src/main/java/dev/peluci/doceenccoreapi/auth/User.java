@@ -51,6 +51,10 @@ public class User extends AuditableEntity {
         return passwordHash;
     }
 
+    public void changePassword(String passwordHash) {
+        this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
+    }
+
     @Override
     public boolean equals(Object o) {
         if (o == null || getClass() != o.getClass()) return false;

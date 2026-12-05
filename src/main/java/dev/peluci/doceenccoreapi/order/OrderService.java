@@ -20,6 +20,8 @@ import dev.peluci.doceenccoreapi.product.ProductRepository;
 import dev.peluci.doceenccoreapi.shared.PageResponse;
 import dev.peluci.doceenccoreapi.shared.error.ApiException;
 import dev.peluci.doceenccoreapi.shared.error.ErrorCode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.auditing.AuditingHandler;
 import org.springframework.data.domain.Page;
@@ -46,6 +48,7 @@ public class OrderService {
 
     public static final int MAX_PAGE_SIZE = 100;
 
+    private static final Logger log = LoggerFactory.getLogger(OrderService.class);
     private static final Sort LIST_ORDER = Sort.by(Sort.Order.asc("deliveryDate"), Sort.Order.asc("orderNumber"));
 
     private final OrderRepository orders;
@@ -206,13 +209,18 @@ public class OrderService {
             payments.register(order.getId(), order.getTotalAmount(), initialPayment);
         }
 
-        return detail(save(order));
+        Order saved = save(order);
+        log.info("audit.event=order.confirmed orderId={} orderNumber={} hasInitialPayment={}",
+                saved.getId(), saved.getOrderNumber(), initialPayment != null);
+        return detail(saved);
     }
 
     public OrderDetailResponse deliver(UUID id) {
         Order order = load(id);
         order.deliver(clock.instant());
-        return detail(save(order));
+        Order saved = save(order);
+        log.info("audit.event=order.delivered orderId={} orderNumber={}", saved.getId(), saved.getOrderNumber());
+        return detail(saved);
     }
 
     public OrderDetailResponse cancel(UUID id, PaymentMethod refundMethod) {
@@ -225,7 +233,10 @@ public class OrderService {
             payments.refundNet(order.getId(), refundMethod);
         }
 
-        return detail(save(order));
+        Order saved = save(order);
+        log.info("audit.event=order.cancelled orderId={} orderNumber={} wasConfirmed={}",
+                saved.getId(), saved.getOrderNumber(), wasConfirmed);
+        return detail(saved);
     }
 
     private Order save(Order order) {

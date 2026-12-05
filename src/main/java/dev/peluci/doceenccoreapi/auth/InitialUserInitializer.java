@@ -4,23 +4,19 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
-
-import java.nio.charset.StandardCharsets;
 
 /**
  * Creates the first user from configuration (INITIAL_USER_EMAIL / INITIAL_USER_PASSWORD) when
  * the users table is empty. There is no sign-up endpoint. Does nothing once any user exists,
- * so it is safe to run on every startup.
+ * so it is safe to run on every startup, including concurrent cold starts.
  */
 @Component
 public class InitialUserInitializer implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(InitialUserInitializer.class);
-
-    private static final int MIN_PASSWORD_LENGTH = 12;
-    private static final int MAX_PASSWORD_BYTES = 72;
 
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
@@ -34,7 +30,7 @@ public class InitialUserInitializer implements ApplicationRunner {
     }
 
     @Override
-    public void run(ApplicationArguments args) throws Exception {
+    public void run(ApplicationArguments args) {
         if (users.count() > 0) {
             return;
         }
@@ -44,18 +40,22 @@ public class InitialUserInitializer implements ApplicationRunner {
             return;
         }
         validatePassword(properties.password());
-        users.save(new User(properties.email(), passwordEncoder.encode(properties.password())));
-        log.info("Initial user crated.");
+        try {
+            users.saveAndFlush(new User(properties.email(), passwordEncoder.encode(properties.password())));
+            log.info("Initial user created.");
+        } catch (DataIntegrityViolationException ex) {
+            log.info("Initial user was already created by another instance.");
+        }
     }
 
     private static void validatePassword(String password) {
-        if (password.length() < MIN_PASSWORD_LENGTH) {
+        if (password.length() < PasswordPolicy.MIN_LENGTH) {
             throw new IllegalStateException(
-                    "INITIAL_USER_PASSWORD must have at least " + MIN_PASSWORD_LENGTH + " characters.");
+                    "INITIAL_USER_PASSWORD must have at least " + PasswordPolicy.MIN_LENGTH + " characters.");
         }
-        if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+        if (!PasswordPolicy.isWithinByteLimit(password)) {
             throw new IllegalStateException(
-                    "INITIAL_USER_PASSWORD must have at most " + MAX_PASSWORD_BYTES + " bytes.");
+                    "INITIAL_USER_PASSWORD must have at most " + PasswordPolicy.MAX_BYTES + " bytes.");
         }
     }
 

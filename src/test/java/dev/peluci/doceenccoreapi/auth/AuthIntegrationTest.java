@@ -129,6 +129,43 @@ public class AuthIntegrationTest {
         assertThat(sessionCount()).isZero();
     }
 
+    @Test
+    void changePasswordUpdatesCredentialsAndRotatesSession() throws Exception {
+        Cookie session = loginAndGetSessionCookie();
+        String newPassword = "a-brand-new-strong-password-456";
+
+        mockMvc.perform(post("/api/v1/auth/password")
+                        .cookie(session)
+                        .header(REQUIRED_HEADER, "test")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"currentPassword":"wrong-password","newPassword":"%s"}""".formatted(newPassword)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
+
+        mockMvc.perform(post("/api/v1/auth/password")
+                        .cookie(session)
+                        .header(REQUIRED_HEADER, "test")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"currentPassword":"%s","newPassword":"short"}""".formatted(PASSWORD)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+        MvcResult changed = mockMvc.perform(post("/api/v1/auth/password")
+                        .cookie(session)
+                        .header(REQUIRED_HEADER, "test")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"currentPassword":"%s","newPassword":"%s"}""".formatted(PASSWORD, newPassword)))
+                .andExpect(status().isNoContent())
+                .andReturn();
+        assertThat(changed.getResponse().getHeader("X-Request-Id")).isNotBlank();
+
+        login(EMAIL, PASSWORD).andExpect(status().isUnauthorized());
+        login(EMAIL, newPassword).andExpect(status().isNoContent());
+    }
+
     private ResultActions login(String email, String password) throws Exception {
         return mockMvc.perform(post("/api/v1/auth/login")
                 .header(REQUIRED_HEADER, "test")

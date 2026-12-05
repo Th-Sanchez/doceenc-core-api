@@ -7,6 +7,8 @@ import dev.peluci.doceenccoreapi.shared.error.ApiException;
 import dev.peluci.doceenccoreapi.shared.error.ErrorCode;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +18,8 @@ import java.util.UUID;
 @Service
 @Transactional
 public class OrderPaymentService {
+
+    private static final Logger log = LoggerFactory.getLogger(OrderPaymentService.class);
 
     private final OrderRepository orders;
     private final PaymentService payments;
@@ -34,6 +38,8 @@ public class OrderPaymentService {
         requireAcceptsPayments(order);
 
         payments.register(orderId, order.getTotalAmount(), request);
+        log.info("audit.event=payment.registered orderId={} amount={} method={}",
+                orderId, request.amount(), request.method());
         return assembler.assemble(order);
     }
 
@@ -42,6 +48,7 @@ public class OrderPaymentService {
         requireAcceptsPayments(order);
 
         payments.voidPayment(orderId, paymentId);
+        log.info("audit.event=payment.voided orderId={} paymentId={}", orderId, paymentId);
         return assembler.assemble(order);
     }
 
