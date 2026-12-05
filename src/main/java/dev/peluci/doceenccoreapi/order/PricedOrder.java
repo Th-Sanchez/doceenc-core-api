@@ -7,13 +7,16 @@ import dev.peluci.doceenccoreapi.order.OrderPricingCalculator.LineStatus;
 import dev.peluci.doceenccoreapi.order.OrderPricingCalculator.Result;
 import dev.peluci.doceenccoreapi.product.Product;
 
+import dev.peluci.doceenccoreapi.shared.numeric.Scale;
+
 import java.math.BigDecimal;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public record PricedOrder(Order order, PriceChannel channel, List<PricedLine> lines,
-                          BigDecimal total, Result calculation) {
+                          BigDecimal subtotal, BigDecimal total, Result calculation) {
 
     public record PricedLine(OrderItem item, String productName, BigDecimal unitPrice, BigDecimal unitCost,
                              BigDecimal subtotal, LineIssue issue) {
@@ -34,7 +37,9 @@ public record PricedOrder(Order order, PriceChannel channel, List<PricedLine> li
                 .filter(item -> item.getProduct().isActive())
                 .toList();
         Result result = OrderPricingCalculator.calculate(channel,
-                priceable.stream().map(item -> calculatorItem(item, hourlyLaborRate)).toList());
+                priceable.stream().map(item -> calculatorItem(item, hourlyLaborRate)).toList(),
+                order.getDeliveryFee(),
+                order.getDiscount());
 
         Map<OrderItem, Line> lineByItem = new IdentityHashMap<>();
         for (int i = 0; i < priceable.size(); i++) {
@@ -55,7 +60,7 @@ public record PricedOrder(Order order, PriceChannel channel, List<PricedLine> li
             return new PricedLine(item, product.getName(), line.unitPrice(), line.unitCost(), line.subtotal(), null);
         }).toList();
 
-        return new PricedOrder(order, channel, lines, result.total(), result);
+        return new PricedOrder(order, channel, lines, result.subtotal(), result.total(), result);
     }
 
     private static PricedOrder frozen(Order order) {
@@ -63,8 +68,12 @@ public record PricedOrder(Order order, PriceChannel channel, List<PricedLine> li
                 .map(item -> new PricedLine(item, nameOf(item), item.getUnitPrice(), item.getUnitCost(),
                         item.frozenSubtotal(), null))
                 .toList();
+        BigDecimal subtotal = Scale.money(lines.stream()
+                .map(PricedLine::subtotal)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
 
-        return new PricedOrder(order, order.getPriceChannel(), lines, order.getTotalAmount(), null);
+        return new PricedOrder(order, order.getPriceChannel(), lines, subtotal, order.getTotalAmount(), null);
     }
 
     private static String nameOf(OrderItem item) {

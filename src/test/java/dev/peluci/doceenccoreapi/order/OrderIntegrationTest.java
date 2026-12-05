@@ -798,6 +798,83 @@ public class OrderIntegrationTest {
                 .formatted(name, recipe, retail == null ? "null" : retail, wholesale == null ? "null" : wholesale);
     }
 
+    // ---------- delivery fee, discount & confirmed order logistics ----------
+
+    @Test
+    void deliveryFeeAndDiscountAffectSimulationPendingAndConfirmedTotalsAndPickupZeroesFee() throws Exception {
+        doPost(BASE + "/simulation", """
+                {"customerId":"%s","items":[%s],"deliveryFee":12.50,"discount":5.00}"""
+                .formatted(ana, item(brigadeiro, 2)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subtotalAmount").value(30.0))
+                .andExpect(jsonPath("$.deliveryFee").value(12.5))
+                .andExpect(jsonPath("$.discount").value(5.0))
+                .andExpect(jsonPath("$.totalAmount").value(37.5));
+
+        String created = doPost(BASE, """
+                {"customerId":"%s","fulfillmentType":"DELIVERY","deliveryAddress":"Rua A, 10",
+                "deliveryDate":"2026-12-05","notes":"Sem lactose","deliveryFee":12.50,"discount":5.00,
+                "items":[%s]}""".formatted(ana, item(brigadeiro, 2)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.subtotalAmount").value(30.0))
+                .andExpect(jsonPath("$.deliveryFee").value(12.5))
+                .andExpect(jsonPath("$.discount").value(5.0))
+                .andExpect(jsonPath("$.totalAmount").value(37.5))
+                .andReturn().getResponse().getContentAsString();
+
+        UUID id = UUID.fromString(JsonPath.read(created, "$.id"));
+        doPost(BASE + "/" + id + "/confirm", "{}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subtotalAmount").value(30.0))
+                .andExpect(jsonPath("$.deliveryFee").value(12.5))
+                .andExpect(jsonPath("$.discount").value(5.0))
+                .andExpect(jsonPath("$.totalAmount").value(37.5))
+                .andExpect(jsonPath("$.balance").value(37.5));
+
+        // PICKUP normalizes deliveryFee to 0.00
+        doPost(BASE, """
+                {"customerId":"%s","fulfillmentType":"PICKUP","deliveryDate":"2026-12-06",
+                "deliveryFee":15.00,"discount":2.00,"items":[%s]}""".formatted(ana, item(brigadeiro, 2)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.deliveryFee").value(0.0))
+                .andExpect(jsonPath("$.discount").value(2.0))
+                .andExpect(jsonPath("$.totalAmount").value(28.0));
+
+        // Discount >= subtotal + fee is rejected
+        doPost(BASE, """
+                {"customerId":"%s","fulfillmentType":"PICKUP","deliveryDate":"2026-12-06",
+                "discount":30.00,"items":[%s]}""".formatted(ana, item(brigadeiro, 2)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("DISCOUNT_EXCEEDS_TOTAL"));
+    }
+
+    @Test
+    void confirmedOrderAllowsUpdatingDeliveryDateAddressAndNotesWithoutChangingFrozenTotal() throws Exception {
+        String created = doPost(BASE, """
+                {"customerId":"%s","fulfillmentType":"DELIVERY","deliveryAddress":"Rua A, 10",
+                "deliveryDate":"2026-12-05","notes":"Inicial","deliveryFee":10.00,"discount":0.00,
+                "items":[%s]}""".formatted(ana, item(brigadeiro, 2)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        UUID id = UUID.fromString(JsonPath.read(created, "$.id"));
+
+        // Pending order rejects /details
+        doPut(BASE + "/" + id + "/details", """
+                {"deliveryDate":"2026-12-08","deliveryAddress":"Rua Nova, 99","notes":"Tocar campainha"}""")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ORDER_NOT_EDITABLE"));
+
+        doPost(BASE + "/" + id + "/confirm", "{}").andExpect(status().isOk());
+
+        doPut(BASE + "/" + id + "/details", """
+                {"deliveryDate":"2026-12-08","deliveryAddress":"Rua Nova, 99","notes":"Tocar campainha"}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deliveryDate").value("2026-12-08"))
+                .andExpect(jsonPath("$.deliveryAddress").value("Rua Nova, 99"))
+                .andExpect(jsonPath("$.notes").value("Tocar campainha"))
+                .andExpect(jsonPath("$.totalAmount").value(40.0));
+    }
+
     private ResultActions doGet(String url) throws Exception {
         return mockMvc.perform(get(url).cookie(session));
     }

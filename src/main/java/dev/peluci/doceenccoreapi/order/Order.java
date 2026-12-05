@@ -86,6 +86,12 @@ public class Order extends AuditableEntity {
     @Column(name = "total_amount", precision = 14, scale = Scale.MONEY)
     private BigDecimal totalAmount;
 
+    @Column(name = "delivery_fee", nullable = false, precision = 12, scale = Scale.MONEY)
+    private BigDecimal deliveryFee = Scale.money(BigDecimal.ZERO);
+
+    @Column(nullable = false, precision = 12, scale = Scale.MONEY)
+    private BigDecimal discount = Scale.money(BigDecimal.ZERO);
+
     @Column(name = "confirmed_at")
     private Instant confirmedAt;
 
@@ -107,22 +113,63 @@ public class Order extends AuditableEntity {
 
     public Order(Customer customer, FulfillmentType fulfillmentType, String deliveryAddress,
                  LocalDate deliveryDate, String notes) {
-        applyDetails(customer, fulfillmentType, deliveryAddress, deliveryDate, notes);
+        this(customer, fulfillmentType, deliveryAddress, deliveryDate, notes, BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+
+    public Order(Customer customer, FulfillmentType fulfillmentType, String deliveryAddress,
+                 LocalDate deliveryDate, String notes, BigDecimal deliveryFee, BigDecimal discount) {
+        applyDetails(customer, fulfillmentType, deliveryAddress, deliveryDate, notes, deliveryFee, discount);
     }
 
     public void update(Customer customer, FulfillmentType fulfillmentType, String deliveryAddress,
                  LocalDate deliveryDate, String notes) {
+        update(customer, fulfillmentType, deliveryAddress, deliveryDate, notes, BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+
+    public void update(Customer customer, FulfillmentType fulfillmentType, String deliveryAddress,
+                 LocalDate deliveryDate, String notes, BigDecimal deliveryFee, BigDecimal discount) {
         assertEditable();
-        applyDetails(customer, fulfillmentType, deliveryAddress, deliveryDate, notes);
+        applyDetails(customer, fulfillmentType, deliveryAddress, deliveryDate, notes, deliveryFee, discount);
+    }
+
+    public void updateConfirmedDetails(LocalDate deliveryDate, String requestedAddress, String notes) {
+        if (status != OrderStatus.CONFIRMED) {
+            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.ORDER_NOT_EDITABLE,
+                    "Only a confirmed order can update delivery details.");
+        }
+        if (deliveryDate == null) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, ErrorCode.DELIVERY_DATE_REQUIRED,
+                    "A delivery date is required for a confirmed order.");
+        }
+        this.deliveryDate = deliveryDate;
+        this.deliveryAddress = fulfillmentType == FulfillmentType.PICKUP
+                ? null
+                : resolveDeliveryAddress(fulfillmentType, requestedAddress, customer);
+        this.notes = notes;
     }
 
     private void applyDetails(Customer customer, FulfillmentType fulfillmentType, String requestedAddress,
-                              LocalDate deliveryDate, String notes) {
+                              LocalDate deliveryDate, String notes, BigDecimal deliveryFee, BigDecimal discount) {
         this.customer = Objects.requireNonNull(customer, "customer");
         this.fulfillmentType = Objects.requireNonNull(fulfillmentType, "fulfillmentType");
         this.deliveryAddress = resolveDeliveryAddress(fulfillmentType, requestedAddress, customer);
         this.deliveryDate = deliveryDate;
         this.notes = notes;
+        this.deliveryFee = fulfillmentType == FulfillmentType.PICKUP
+                ? Scale.money(BigDecimal.ZERO)
+                : normalizeNonNegative(deliveryFee, "deliveryFee");
+        this.discount = normalizeNonNegative(discount, "discount");
+    }
+
+    private static BigDecimal normalizeNonNegative(BigDecimal value, String field) {
+        if (value == null) {
+            return Scale.money(BigDecimal.ZERO);
+        }
+        BigDecimal normalized = Scale.money(value);
+        if (normalized.signum() < 0) {
+            throw new IllegalArgumentException(field + " must not be negative");
+        }
+        return normalized;
     }
 
     private static String resolveDeliveryAddress(FulfillmentType type, String requested, Customer customer) {
@@ -295,6 +342,14 @@ public class Order extends AuditableEntity {
 
     public BigDecimal getTotalAmount() {
         return totalAmount;
+    }
+
+    public BigDecimal getDeliveryFee() {
+        return deliveryFee;
+    }
+
+    public BigDecimal getDiscount() {
+        return discount;
     }
 
     public Instant getConfirmedAt() {

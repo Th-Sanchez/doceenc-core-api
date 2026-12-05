@@ -7,6 +7,7 @@ import dev.peluci.doceenccoreapi.order.dto.OrderRequest;
 import dev.peluci.doceenccoreapi.order.dto.OrderSimulationResponse;
 import dev.peluci.doceenccoreapi.order.dto.OrderSimulationRequest;
 import dev.peluci.doceenccoreapi.order.dto.OrderSummaryResponse;
+import dev.peluci.doceenccoreapi.order.dto.UpdateConfirmedOrderDetailsRequest;
 import dev.peluci.doceenccoreapi.payment.PaymentStatus;
 import dev.peluci.doceenccoreapi.payment.dto.PaymentRequest;
 import dev.peluci.doceenccoreapi.shared.PageResponse;
@@ -75,6 +76,12 @@ public class OrderController {
     @PutMapping("/{id}")
     public OrderDetailResponse update(@PathVariable UUID id, @Valid @RequestBody OrderRequest request) {
         return service.update(id, request);
+    }
+
+    @PutMapping("/{id}/details")
+    public OrderDetailResponse updateConfirmedDetails(@PathVariable UUID id,
+                                                      @Valid @RequestBody UpdateConfirmedOrderDetailsRequest request) {
+        return service.updateConfirmedDetails(id, request);
     }
 
     @PostMapping("/{id}/confirm")

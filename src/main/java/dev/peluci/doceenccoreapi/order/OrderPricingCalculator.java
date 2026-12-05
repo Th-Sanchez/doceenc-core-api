@@ -19,24 +19,47 @@ public final class OrderPricingCalculator {
     public record Line(LineStatus status, BigDecimal unitPrice, BigDecimal unitCost, BigDecimal subtotal) {
     }
 
-    public record Result(List<Line> lines, BigDecimal total) {
+    public record Result(List<Line> lines, BigDecimal subtotal, BigDecimal deliveryFee, BigDecimal discount,
+                         BigDecimal total) {
     }
+
+    private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(Scale.MONEY, Scale.ROUNDING);
 
     private OrderPricingCalculator() {
     }
 
     public static Result calculate(PriceChannel channel, List<Item> items) {
+        return calculate(channel, items, ZERO, ZERO);
+    }
+
+    public static Result calculate(PriceChannel channel, List<Item> items, BigDecimal deliveryFee, BigDecimal discount) {
         Objects.requireNonNull(channel, "channel");
         Objects.requireNonNull(items, "items");
 
+        BigDecimal fee = normalizeNonNegative(deliveryFee, "deliveryFee");
+        BigDecimal disc = normalizeNonNegative(discount, "discount");
+
         List<Line> lines = items.stream().map(item -> line(channel, item)).toList();
 
-        BigDecimal total = lines.stream()
+        BigDecimal subtotal = Scale.money(lines.stream()
                 .map(Line::subtotal)
                 .filter(Objects::nonNull)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
 
-        return new Result(lines, Scale.money(total));
+        BigDecimal total = Scale.money(subtotal.add(fee).subtract(disc));
+
+        return new Result(lines, subtotal, fee, disc, total);
+    }
+
+    private static BigDecimal normalizeNonNegative(BigDecimal value, String field) {
+        if (value == null) {
+            return ZERO;
+        }
+        BigDecimal normalized = Scale.money(value);
+        if (normalized.signum() < 0) {
+            throw new IllegalArgumentException(field + " must not be negative");
+        }
+        return normalized;
     }
 
     private static Line line(PriceChannel channel, Item item) {

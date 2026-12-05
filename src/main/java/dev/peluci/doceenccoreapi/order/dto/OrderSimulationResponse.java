@@ -13,6 +13,9 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 public record OrderSimulationResponse(
         @Schema(requiredMode = REQUIRED) PriceChannel priceChannel,
         @Schema(requiredMode = REQUIRED) List<ItemResponse> items,
+        @Schema(requiredMode = REQUIRED) BigDecimal subtotalAmount,
+        @Schema(requiredMode = REQUIRED) BigDecimal deliveryFee,
+        @Schema(requiredMode = REQUIRED) BigDecimal discount,
         @Schema(requiredMode = REQUIRED) BigDecimal totalAmount) {
 
     public record ItemResponse(

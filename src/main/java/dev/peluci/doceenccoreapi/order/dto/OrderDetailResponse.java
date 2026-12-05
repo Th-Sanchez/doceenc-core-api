@@ -35,6 +35,9 @@ public record OrderDetailResponse(
         @Schema(requiredMode = REQUIRED, nullable = true) LocalDate deliveryDate,
         @Schema(requiredMode = REQUIRED, nullable = true) String notes,
         @Schema(requiredMode = REQUIRED) List<ItemResponse> items,
+        @Schema(requiredMode = REQUIRED) BigDecimal subtotalAmount,
+        @Schema(requiredMode = REQUIRED) BigDecimal deliveryFee,
+        @Schema(requiredMode = REQUIRED) BigDecimal discount,
         @Schema(requiredMode = REQUIRED, nullable = true) BigDecimal totalAmount,
         @Schema(requiredMode = REQUIRED) List<PaymentResponse> payments,
         @Schema(requiredMode = REQUIRED, nullable = true) BigDecimal paidAmount,
@@ -89,7 +92,8 @@ public record OrderDetailResponse(
 
         return new OrderDetailResponse(order.getId(), order.getOrderNumber(), order.getStatus(),
                 CustomerSummary.from(order.getCustomer()), order.getFulfillmentType(), priced.channel(),
-                order.getDeliveryAddress(), order.getDeliveryDate(), order.getNotes(), items, priced.total(),
+                order.getDeliveryAddress(), order.getDeliveryDate(), order.getNotes(), items,
+                priced.subtotal(), order.getDeliveryFee(), order.getDiscount(), priced.total(),
                 payments, summary == null ? null : summary.paidAmount(), summary == null ? null : summary.balance(),
                 summary == null ? null : summary.status(), order.getConfirmedAt(), order.getDeliveredAt(),
                 order.getCancelledAt(), order.getCreatedAt(), order.getUpdatedAt());

@@ -103,7 +103,19 @@ public class OrderPricingCalculatorTest {
             Result result = OrderPricingCalculator.calculate(PriceChannel.RETAIL, List.of());
 
             assertThat(result.lines()).isEmpty();
+            assertThat(result.subtotal()).isEqualTo(bd("0.00"));
             assertThat(result.total()).isEqualTo(bd("0.00"));
+        }
+
+        @Test
+        void appliesDeliveryFeeAndDiscountToTheTotal() {
+            Result result = OrderPricingCalculator.calculate(
+                    PriceChannel.RETAIL, items, bd("12.50"), bd("22.50"));
+
+            assertThat(result.subtotal()).isEqualTo(bd("290.00"));
+            assertThat(result.deliveryFee()).isEqualTo(bd("12.50"));
+            assertThat(result.discount()).isEqualTo(bd("22.50"));
+            assertThat(result.total()).isEqualTo(bd("280.00"));
         }
 
     }

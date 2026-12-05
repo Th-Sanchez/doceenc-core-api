@@ -10,6 +10,8 @@ import dev.peluci.doceenccoreapi.order.dto.OrderRequest;
 import dev.peluci.doceenccoreapi.order.dto.OrderSimulationResponse;
 import dev.peluci.doceenccoreapi.order.dto.OrderSimulationRequest;
 import dev.peluci.doceenccoreapi.order.dto.OrderSummaryResponse;
+import dev.peluci.doceenccoreapi.order.dto.UpdateConfirmedOrderDetailsRequest;
+import dev.peluci.doceenccoreapi.shared.numeric.Scale;
 import dev.peluci.doceenccoreapi.payment.PaymentMethod;
 import dev.peluci.doceenccoreapi.payment.PaymentService;
 import dev.peluci.doceenccoreapi.payment.PaymentSummaryCalculator;
@@ -130,7 +132,7 @@ public class OrderService {
         BigDecimal hourlyLaborRate = productCosts.hourlyLaborRate();
         OrderPricingCalculator.Result result = OrderPricingCalculator.calculate(channel, priceable.stream()
                 .map(i -> PricedOrder.itemFor(byId.get(items.get(i).productId()), items.get(i).quantity(), hourlyLaborRate))
-                .toList());
+                .toList(), request.deliveryFee(), request.discount());
 
         List<OrderSimulationResponse.ItemResponse> lines = new ArrayList<>();
         int nextPriced = 0;
@@ -152,8 +154,8 @@ public class OrderService {
                     line.unitPrice(), line.unitCost(), line.subtotal(), priced ? null : LineIssue.NO_PRICE));
         }
 
-        BigDecimal total = result.total();
-        return new OrderSimulationResponse(channel, lines, total);
+        BigDecimal total = Scale.money(result.total().max(BigDecimal.ZERO));
+        return new OrderSimulationResponse(channel, lines, result.subtotal(), result.deliveryFee(), result.discount(), total);
     }
 
     @Transactional(readOnly = true)
@@ -166,11 +168,12 @@ public class OrderService {
         List<ItemDraft> drafts = resolveDrafts(request.items());
 
         Order order = new Order(customer, request.fulfillmentType(), blankToNull(request.deliveryAddress()),
-                request.deliveryDate(), blankToNull(request.notes()));
+                request.deliveryDate(), blankToNull(request.notes()), request.deliveryFee(), request.discount());
         order.replaceItems(drafts);
 
         PricedOrder priced = PricedOrder.of(order, productCosts.hourlyLaborRate());
         assertLinesUsable(priced);
+        assertDiscountWithinTotal(priced);
         save(order);
         return assembler.assemble(priced);
     }
@@ -183,16 +186,26 @@ public class OrderService {
         List<ItemDraft> drafts = resolveDrafts(request.items());
 
         order.update(customer, request.fulfillmentType(), blankToNull(request.deliveryAddress()),
-                request.deliveryDate(), blankToNull(request.notes()));
+                request.deliveryDate(), blankToNull(request.notes()), request.deliveryFee(), request.discount());
         boolean itemsChanged = order.replaceItems(drafts);
 
         PricedOrder priced = PricedOrder.of(order, productCosts.hourlyLaborRate());
         assertLinesUsable(priced);
+        assertDiscountWithinTotal(priced);
         if (itemsChanged) {
             auditingHandler.markModified(order);
         }
         save(order);
         return assembler.assemble(priced);
+    }
+
+    public OrderDetailResponse updateConfirmedDetails(UUID id, UpdateConfirmedOrderDetailsRequest request) {
+        Order order = load(id);
+        order.updateConfirmedDetails(request.deliveryDate(), blankToNull(request.deliveryAddress()),
+                blankToNull(request.notes()));
+        Order saved = save(order);
+        log.info("audit.event=order.details_updated orderId={} orderNumber={}", saved.getId(), saved.getOrderNumber());
+        return detail(saved);
     }
 
     public OrderDetailResponse confirm(UUID id, PaymentRequest initialPayment) {
@@ -202,6 +215,7 @@ public class OrderService {
 
         PricedOrder priced = PricedOrder.of(order, productCosts.hourlyLaborRate());
         assertLinesUsable(priced);
+        assertDiscountWithinTotal(priced);
 
         order.confirm(clock.instant(), priced.channel(), priced.calculation());
 
@@ -318,6 +332,13 @@ public class OrderService {
                 throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, ErrorCode.PRODUCT_PRICE_UNAVAILABLE,
                         "Product " + productId + " has no " + priced.channel() + " price.");
             }
+        }
+    }
+
+    private static void assertDiscountWithinTotal(PricedOrder priced) {
+        if (priced.order().getDiscount().signum() > 0 && priced.total().signum() <= 0) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, ErrorCode.DISCOUNT_EXCEEDS_TOTAL,
+                    "Discount must be smaller than the order subtotal plus delivery fee.");
         }
     }
 
