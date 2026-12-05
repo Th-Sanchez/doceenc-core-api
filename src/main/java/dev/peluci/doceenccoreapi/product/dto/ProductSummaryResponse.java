@@ -3,6 +3,7 @@ package dev.peluci.doceenccoreapi.product.dto;
 import dev.peluci.doceenccoreapi.product.Product;
 import dev.peluci.doceenccoreapi.product.ProductPricingCalculator.UnitCost;
 import dev.peluci.doceenccoreapi.product.RecipeQuantityMode;
+import dev.peluci.doceenccoreapi.recipe.RecipeCostCalculator;
 import dev.peluci.doceenccoreapi.settings.PricingSettings;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -24,12 +25,13 @@ public record ProductSummaryResponse(
         @Schema(requiredMode = REQUIRED) ChannelPricingResponse wholesale) {
 
     public static ProductSummaryResponse from(Product product, PricingSettings pricing) {
-        UnitCost cost = product.unitCost(pricing.hourlyLaborRate());
+        RecipeCostCalculator.Summary recipeCost = product.getRecipe().cost();
+        UnitCost cost = product.unitCost(recipeCost.totalCost(), pricing.hourlyLaborRate());
         return new ProductSummaryResponse(
                 product.getId(),
                 product.getName(),
                 product.isActive(),
-                ProductRecipeResponse.from(product.getRecipe()),
+                ProductRecipeResponse.from(product.getRecipe(), recipeCost),
                 product.getRecipeQuantity(),
                 product.getRecipeQuantityMode(),
                 product.archivedIngredientCount(),

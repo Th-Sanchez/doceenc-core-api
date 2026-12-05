@@ -139,8 +139,12 @@ public class Product extends AuditableEntity {
     }
 
     public UnitCost unitCost(BigDecimal hourlyLaborRate) {
+        return unitCost(recipe.cost().totalCost(), hourlyLaborRate);
+    }
+
+    public UnitCost unitCost(BigDecimal recipeTotalCost, BigDecimal hourlyLaborRate) {
         return ProductPricingCalculator.unitCost(
-                recipe.cost().totalCost(),
+                recipeTotalCost,
                 recipe.getYieldQuantity(),
                 recipeQuantity,
                 recipeQuantityMode,

@@ -2,6 +2,7 @@ package dev.peluci.doceenccoreapi.product.dto;
 
 import dev.peluci.doceenccoreapi.product.Product;
 import dev.peluci.doceenccoreapi.product.RecipeQuantityMode;
+import dev.peluci.doceenccoreapi.recipe.RecipeCostCalculator;
 import dev.peluci.doceenccoreapi.settings.PricingSettings;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -29,7 +30,8 @@ public record ProductDetailResponse(
         @Schema(requiredMode = REQUIRED) Instant updatedAt) {
 
     public static ProductDetailResponse from(Product product, PricingSettings pricing) {
-        UnitCost cost = product.unitCost(pricing.hourlyLaborRate());
+        RecipeCostCalculator.Summary recipeCost = product.getRecipe().cost();
+        UnitCost cost = product.unitCost(recipeCost.totalCost(), pricing.hourlyLaborRate());
         List<ProductItemResponse> items = product.getItems().stream()
                 .map(item -> ProductItemResponse.of(item.getIngredient(), item.getQuantity()))
                 .sorted(ProductItemResponse.byIngredientName())
@@ -38,7 +40,7 @@ public record ProductDetailResponse(
                 product.getId(),
                 product.getName(),
                 product.isActive(),
-                ProductRecipeResponse.from(product.getRecipe()),
+                ProductRecipeResponse.from(product.getRecipe(), recipeCost),
                 product.getRecipeQuantity(),
                 product.getRecipeQuantityMode(),
                 items,

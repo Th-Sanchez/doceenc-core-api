@@ -14,6 +14,8 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     @Query("""
             SELECT p FROM Product p
             JOIN FETCH p.recipe
+            LEFT JOIN FETCH p.items i
+            LEFT JOIN FETCH i.ingredient
             ORDER BY LOWER(p.name)
             """)
     List<Product> findAllWithRecipe();
@@ -30,5 +32,12 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     @Query("SELECT p FROM Product p WHERE LOWER(p.name) = LOWER(:name)")
     Optional<Product> findByName(@Param("name") String name);
 
-    List<Product> findAllByIdIn(Set<UUID> ids);
+    @Query("""
+            SELECT p FROM Product p
+            JOIN FETCH p.recipe
+            LEFT JOIN FETCH p.items i
+            LEFT JOIN FETCH i.ingredient
+            WHERE p.id IN :ids
+            """)
+    List<Product> findAllWithRecipeByIdIn(@Param("ids") Set<UUID> ids);
 }

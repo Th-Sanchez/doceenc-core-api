@@ -112,7 +112,7 @@ public class ProductService {
         return detail(products.saveAndFlush(product));
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public ProductSimulationResponse simulate(SimulateProductRequest request) {
         Recipe recipe = resolveRecipe(request.recipeId(), null);
         assertNoDuplicates(request.items());

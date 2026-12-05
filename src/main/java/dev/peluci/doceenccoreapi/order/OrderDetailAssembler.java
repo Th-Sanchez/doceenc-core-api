@@ -21,13 +21,17 @@ public class OrderDetailAssembler {
     }
 
     public OrderDetailResponse assemble(Order order) {
-        List<OrderPayment> ledger = order.isPending()
-                ? List.of()
-                : payments.ledgerOf(order.getId());
         BigDecimal hourlyLaborRate = order.isPending()
                 ? productCosts.hourlyLaborRate()
                 : BigDecimal.ZERO;
+        return assemble(PricedOrder.of(order, hourlyLaborRate));
+    }
 
-        return OrderDetailResponse.from(PricedOrder.of(order, hourlyLaborRate), ledger);
+    public OrderDetailResponse assemble(PricedOrder priced) {
+        Order order = priced.order();
+        List<OrderPayment> ledger = order.isPending()
+                ? List.of()
+                : payments.ledgerOf(order.getId());
+        return OrderDetailResponse.from(priced, ledger);
     }
 }

@@ -17,13 +17,24 @@ public interface IngredientPriceHistoryRepository extends JpaRepository<Ingredie
 
     List<IngredientPriceHistory> findByIngredientIdOrderByPurchasedOnDescCreatedAtDesc(UUID ingredientId);
 
-    @Query("""
-            SELECT h FROM IngredientPriceHistory h
-            WHERE h.ingredientId IN :ids
-                AND (SELECT COUNT(o) FROM IngredientPriceHistory o
-                     WHERE o.ingredientId = h.ingredientId
-                         AND (o.purchasedOn > h.purchasedOn
-                              OR (o.purchasedOn = h.purchasedOn AND o.createdAt > h.createdAt))) < 2""")
+    @Query(value = """
+            SELECT id, ingredient_id, package_price, package_quantity, unit_price, purchased_on, created_at
+            FROM (
+                SELECT h.id,
+                       h.ingredient_id,
+                       h.package_price,
+                       h.package_quantity,
+                       h.unit_price,
+                       h.purchased_on,
+                       h.created_at,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY h.ingredient_id
+                           ORDER BY h.purchased_on DESC, h.created_at DESC, h.id DESC
+                       ) AS rn
+                FROM ingredient_price_history h
+                WHERE h.ingredient_id IN (:ids)
+            ) ranked
+            WHERE ranked.rn <= 2""", nativeQuery = true)
     List<IngredientPriceHistory> findLatestTwoPerIngredient(@Param("ids") Collection<UUID> ids);
 
 }

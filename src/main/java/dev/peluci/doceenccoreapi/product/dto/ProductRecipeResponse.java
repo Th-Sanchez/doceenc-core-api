@@ -2,6 +2,7 @@ package dev.peluci.doceenccoreapi.product.dto;
 
 import dev.peluci.doceenccoreapi.ingredient.BaseUnit;
 import dev.peluci.doceenccoreapi.recipe.Recipe;
+import dev.peluci.doceenccoreapi.recipe.RecipeCostCalculator;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
@@ -19,6 +20,10 @@ public record ProductRecipeResponse(
         @Schema(requiredMode = REQUIRED) BigDecimal costPerYieldUnit) {
 
     public static ProductRecipeResponse from(Recipe recipe) {
+        return from(recipe, recipe.cost());
+    }
+
+    public static ProductRecipeResponse from(Recipe recipe, RecipeCostCalculator.Summary cost) {
         return new ProductRecipeResponse(
                 recipe.getId(),
                 recipe.getName(),
@@ -26,7 +31,7 @@ public record ProductRecipeResponse(
                 recipe.getYieldQuantity(),
                 recipe.getYieldUnit(),
                 recipe.getPrepTimeMinutes(),
-                recipe.cost().costPerYieldUnit());
+                cost.costPerYieldUnit());
     }
 
 }

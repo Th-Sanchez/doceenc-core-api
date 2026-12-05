@@ -84,6 +84,7 @@ public class PaymentService {
 
     }
 
+    @Transactional(readOnly = true)
     public Map<UUID, BigDecimal> netsOf(Collection<UUID> orderIds) {
         Map<UUID, BigDecimal> nets = new HashMap<>();
         orderIds.forEach(id -> nets.put(id, BigDecimal.ZERO.setScale(Scale.MONEY)));
@@ -94,6 +95,7 @@ public class PaymentService {
         return nets;
     }
 
+    @Transactional(readOnly = true)
     public List<OrderPayment> ledgerOf(UUID orderId) {
         return payments.findByOrderIdOrderByPaidOnAscCreatedAtAsc(orderId);
     }

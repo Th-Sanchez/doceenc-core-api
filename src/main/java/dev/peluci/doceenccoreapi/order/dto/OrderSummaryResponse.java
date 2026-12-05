@@ -37,11 +37,11 @@ public record OrderSummaryResponse(
 
     }
 
-    public static OrderSummaryResponse from(Order order, BigDecimal totalAmount,
+    public static OrderSummaryResponse from(Order order, int itemCount, BigDecimal totalAmount,
                                             PaymentSummaryCalculator.Summary payment) {
-        return new OrderSummaryResponse(order.getId(),  order.getOrderNumber(), order.getStatus(),
+        return new OrderSummaryResponse(order.getId(), order.getOrderNumber(), order.getStatus(),
                 CustomerSummary.from(order.getCustomer()), order.getFulfillmentType(), order.getDeliveryDate(),
-                order.getItems().size(), totalAmount,
+                itemCount, totalAmount,
                 payment == null ? null : payment.balance(),
                 payment == null ? null : payment.status());
     }

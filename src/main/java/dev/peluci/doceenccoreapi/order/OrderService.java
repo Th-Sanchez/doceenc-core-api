@@ -85,12 +85,16 @@ public class OrderService {
 
         Page<Order> found = orders.findAll(OrderSpecifications.matching(filter),
                 PageRequest.of(page, size, LIST_ORDER));
-        Map<UUID, PaymentSummaryCalculator.Summary> summaries = paymentSummaries(found.getContent());
-        BigDecimal hourlyLaborRate = found.getContent().stream().anyMatch(Order::isPending)
+        List<Order> content = found.getContent();
+        Map<UUID, Integer> itemCounts = itemCountsOf(content);
+        Map<UUID, PaymentSummaryCalculator.Summary> summaries = paymentSummaries(content);
+        BigDecimal hourlyLaborRate = content.stream().anyMatch(Order::isPending)
                 ? productCosts.hourlyLaborRate()
                 : BigDecimal.ZERO;
         return PageResponse.from(found, order -> OrderSummaryResponse.from(order,
-                PricedOrder.totalOf(order, hourlyLaborRate), summaries.get(order.getId())));
+                itemCounts.getOrDefault(order.getId(), 0),
+                PricedOrder.totalOf(order, hourlyLaborRate),
+                summaries.get(order.getId())));
     }
 
     @Transactional(readOnly = true)
@@ -162,8 +166,10 @@ public class OrderService {
                 request.deliveryDate(), blankToNull(request.notes()));
         order.replaceItems(drafts);
 
-        assertLinesUsable(PricedOrder.of(order, productCosts.hourlyLaborRate()));
-        return detail(save(order));
+        PricedOrder priced = PricedOrder.of(order, productCosts.hourlyLaborRate());
+        assertLinesUsable(priced);
+        save(order);
+        return assembler.assemble(priced);
     }
 
     public OrderDetailResponse update(UUID id, OrderRequest request) {
@@ -177,11 +183,13 @@ public class OrderService {
                 request.deliveryDate(), blankToNull(request.notes()));
         boolean itemsChanged = order.replaceItems(drafts);
 
-        assertLinesUsable(PricedOrder.of(order, productCosts.hourlyLaborRate()));
+        PricedOrder priced = PricedOrder.of(order, productCosts.hourlyLaborRate());
+        assertLinesUsable(priced);
         if (itemsChanged) {
             auditingHandler.markModified(order);
         }
-        return detail(save(order));
+        save(order);
+        return assembler.assemble(priced);
     }
 
     public OrderDetailResponse confirm(UUID id, PaymentRequest initialPayment) {
@@ -256,7 +264,7 @@ public class OrderService {
             return Map.of();
         }
 
-        return products.findAllByIdIn(ids).stream()
+        return products.findAllWithRecipeByIdIn(ids).stream()
                 .collect(Collectors.toMap(Product::getId, Function.identity()));
     }
 
@@ -300,6 +308,16 @@ public class OrderService {
                         "Product " + productId + " has no " + priced.channel() + " price.");
             }
         }
+    }
+
+    private Map<UUID, Integer> itemCountsOf(List<Order> page) {
+        if (page.isEmpty()) {
+            return Map.of();
+        }
+        List<UUID> ids = page.stream().map(Order::getId).toList();
+        return orders.countItemsByOrderIds(ids).stream()
+                .collect(Collectors.toMap(OrderRepository.OrderItemCount::getOrderId,
+                        row -> Math.toIntExact(row.getItemCount())));
     }
 
     private Map<UUID, PaymentSummaryCalculator.Summary> paymentSummaries(List<Order> page) {

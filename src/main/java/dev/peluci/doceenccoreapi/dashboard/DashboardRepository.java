@@ -73,13 +73,12 @@ public interface DashboardRepository extends Repository<Order, UUID> {
                    COUNT(*) AS "ordersCount",
                    SUM(o.total_amount - COALESCE(n.net, 0)) AS "amount"
             FROM orders o
-            LEFT JOIN (
-                SELECT p.order_id,
-                       SUM(CASE WHEN p.type = :payment THEN p.amount ELSE -p.amount END) AS net
+            LEFT JOIN LATERAL (
+                SELECT SUM(CASE WHEN p.type = :payment THEN p.amount ELSE -p.amount END) AS net
                 FROM order_payment p
-                WHERE p.voided_at IS NULL
-                GROUP BY p.order_id
-            ) n ON n.order_id = o.id
+                WHERE p.order_id = o.id
+                  AND p.voided_at IS NULL
+            ) n ON TRUE
             WHERE o.status IN (:statuses)
               AND o.total_amount > COALESCE(n.net, 0)
             GROUP BY o.status""", nativeQuery = true)
