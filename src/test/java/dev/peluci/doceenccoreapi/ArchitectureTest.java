@@ -50,7 +50,7 @@ public class ArchitectureTest {
                 .should().dependOnClassesThat().resideInAnyPackage(
                         pkg("auth"), pkg("category"), pkg("ingredient"),
                         pkg("recipe"), pkg("product"), pkg("settings"),
-                        pkg("customer"), pkg("order"), pkg("payment"), pkg("dashboard"));
+                        pkg("customer"), pkg("order"), pkg("payment"), pkg("dashboard"), pkg("production"));
         rule.allowEmptyShould(true).check(mainClasses);
     }
 
@@ -164,6 +164,29 @@ public class ArchitectureTest {
     void dashboardOnlySubpackageIsDto() {
         ArchRule rule = classes().that().resideInAPackage(pkg("dashboard"))
                 .should().resideInAnyPackage(ROOT + ".dashboard", ROOT + ".dashboard.dto");
+        rule.allowEmptyShould(true).check(mainClasses);
+    }
+
+    @Test
+    void noFeatureDependsOnProduction() {
+        ArchRule rule = noClasses().that().resideOutsideOfPackage(pkg("production"))
+                .should().dependOnClassesThat().resideInAPackage(pkg("production"));
+        rule.allowEmptyShould(true).check(mainClasses);
+    }
+
+    @Test
+    void productionIsReadOnlyAndEntityFree() {
+        ArchRule rule = noClasses().that().resideInAPackage(pkg("production"))
+                .should().beAnnotatedWith(Entity.class)
+                .orShould().beAssignableTo(JpaRepository.class)
+                .because("production planning only reads: no entities and no repository that exposes save/delete");
+        rule.allowEmptyShould(true).check(mainClasses);
+    }
+
+    @Test
+    void productionOnlySubpackageIsDto() {
+        ArchRule rule = classes().that().resideInAPackage(pkg("production"))
+                .should().resideInAnyPackage(ROOT + ".production", ROOT + ".production.dto");
         rule.allowEmptyShould(true).check(mainClasses);
     }
 
