@@ -251,6 +251,33 @@ public class IngredientIntegrationTest {
     }
 
     @Test
+    void archivedIngredientsCannotBeEditedOrPricedUntilRestored() throws Exception {
+        UUID id = createIngredient("Farinha de trigo", null, flours, "GRAM", "10.00", "1", "KG", "2026-10-01");
+
+        doPost(BASE + "/" + id + "/archive", "").andExpect(status().isOk());
+
+        doPut(BASE + "/" + id, """
+                {"name":"Farinha especial","categoryId":"%s"}""".formatted(flours))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INGREDIENT_ARCHIVED"));
+
+        doPost(BASE + "/" + id + "/prices", purchaseJson("12.00", "1", "KG", "2026-10-20"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INGREDIENT_ARCHIVED"));
+
+        doPost(BASE + "/" + id + "/restore", "").andExpect(status().isOk());
+
+        doPut(BASE + "/" + id, """
+                {"name":"Farinha especial","categoryId":"%s"}""".formatted(flours))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Farinha especial"));
+
+        doPost(BASE + "/" + id + "/prices", purchaseJson("12.00", "1", "KG", "2026-10-20"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.unitPrice").value(0.012));
+    }
+
+    @Test
     void listFiltersSortsIgnoringCaseAndCarriesLastPurchaseAndVariationForEachRow() throws Exception {
         UUID dairy = categories.save(new Category("Laticinios", CategoryType.INGREDIENT)).getId();
         createIngredient("Leite condensado", "Moça", dairy, "MILLILITER", "6.00", "395", "ML", "2026-10-05");

@@ -60,7 +60,8 @@ public record PricedOrder(Order order, PriceChannel channel, List<PricedLine> li
             return new PricedLine(item, product.getName(), line.unitPrice(), line.unitCost(), line.subtotal(), null);
         }).toList();
 
-        return new PricedOrder(order, channel, lines, result.subtotal(), result.total(), result);
+        BigDecimal total = Scale.money(result.total().max(BigDecimal.ZERO));
+        return new PricedOrder(order, channel, lines, result.subtotal(), total, result);
     }
 
     private static PricedOrder frozen(Order order) {

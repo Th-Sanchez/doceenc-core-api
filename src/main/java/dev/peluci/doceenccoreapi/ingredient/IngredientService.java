@@ -88,6 +88,7 @@ public class IngredientService {
 
     public IngredientResponse update(UUID id, UpdateIngredientRequest request) {
         Ingredient ingredient = findWithCategory(id);
+        assertActive(ingredient);
         String name = request.name().trim();
         String brand = normalizeBrand(request.brandSupplier());
         Category category = ingredientCategory(request.categoryId());
@@ -105,6 +106,7 @@ public class IngredientService {
 
     public IngredientResponse registerPurchase(UUID id, PriceRequest request) {
         Ingredient ingredient = findWithCategory(id);
+        assertActive(ingredient);
         IngredientPrice price = toPrice(request, ingredient.getBaseUnit());
         LocalDate purchasedOn = purchaseDate(request.purchasedOn());
 
@@ -204,6 +206,13 @@ public class IngredientService {
 
     private Ingredient findWithCategory(UUID id) {
         return ingredients.findWithCategoryById(id).orElseThrow(IngredientService::notFound);
+    }
+
+    private static void assertActive(Ingredient ingredient) {
+        if (!ingredient.isActive()) {
+            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.INGREDIENT_ARCHIVED,
+                    "An archived ingredient cannot be changed. Restore it first.");
+        }
     }
 
     private static ApiException notFound() {

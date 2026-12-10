@@ -19,7 +19,7 @@ public class DashboardController {
     }
 
     @GetMapping
-    @Operation(summary = "Deliveries, sales, cash received and receivables for the home screen")
+    @Operation(operationId = "getDashboard", summary = "Deliveries, sales, cash received and receivables for the home screen")
     public DashboardResponse get() {
         return service.get();
     }

@@ -18,6 +18,7 @@ public record OrderSimulationResponse(
         @Schema(requiredMode = REQUIRED) BigDecimal discount,
         @Schema(requiredMode = REQUIRED) BigDecimal totalAmount) {
 
+    @Schema(name = "OrderSimulationItem")
     public record ItemResponse(
             @Schema(requiredMode = REQUIRED) UUID productId,
             @Schema(requiredMode = REQUIRED, nullable = true) String productName,

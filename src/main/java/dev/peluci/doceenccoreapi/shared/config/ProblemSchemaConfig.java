@@ -1,10 +1,13 @@
 package dev.peluci.doceenccoreapi.shared.config;
 
 import io.swagger.v3.oas.models.media.ArraySchema;
+import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.IntegerSchema;
+import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.ObjectSchema;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.media.StringSchema;
+import io.swagger.v3.oas.models.responses.ApiResponse;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -39,7 +42,28 @@ public class ProblemSchemaConfig {
             openApi.getComponents()
                     .addSchemas("FieldProblem", fieldProblem)
                     .addSchemas("ProblemDetail", problem);
+
+            if (openApi.getPaths() != null) {
+                openApi.getPaths().values().forEach(pathItem -> pathItem.readOperations().forEach(operation -> {
+                    if (operation.getResponses() != null) {
+                        ApiResponse noContent = operation.getResponses().get("204");
+                        if (noContent != null) {
+                            noContent.setContent(null);
+                        }
+                        if (!operation.getResponses().containsKey("default")) {
+                            operation.getResponses().addApiResponse("default", defaultErrorResponse());
+                        }
+                    }
+                }));
+            }
         };
+    }
+
+    private static ApiResponse defaultErrorResponse() {
+        return new ApiResponse()
+                .description("Error response (RFC 9457 Problem Detail)")
+                .content(new Content().addMediaType("application/problem+json",
+                        new MediaType().schema(new Schema<>().$ref("#/components/schemas/ProblemDetail"))));
     }
 
 }

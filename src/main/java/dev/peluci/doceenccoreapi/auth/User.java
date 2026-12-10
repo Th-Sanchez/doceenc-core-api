@@ -57,13 +57,13 @@ public class User extends AuditableEntity {
 
     @Override
     public boolean equals(Object o) {
-        if (o == null || getClass() != o.getClass()) return false;
-        User user = (User) o;
-        return Objects.equals(id, user.id) && Objects.equals(email, user.email) && Objects.equals(passwordHash, user.passwordHash);
+        if (this == o) return true;
+        if (!(o instanceof User other)) return false;
+        return id != null && Objects.equals(id, other.id);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, email, passwordHash);
+        return getClass().hashCode();
     }
 }

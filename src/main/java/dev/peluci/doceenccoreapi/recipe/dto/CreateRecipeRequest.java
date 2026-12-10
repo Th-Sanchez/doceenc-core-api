@@ -20,5 +20,5 @@ public record CreateRecipeRequest(
         @NotNull BaseUnit yieldUnit,
         @Positive Integer prepTimeMinutes,
         @Positive Integer shelfLifeDays,
-        @NotEmpty @Valid List<RecipeItemRequest> items) {
+        @NotEmpty @Size(max = 200) List<@NotNull @Valid RecipeItemRequest> items) {
 }

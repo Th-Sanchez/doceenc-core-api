@@ -875,6 +875,48 @@ public class OrderIntegrationTest {
                 .andExpect(jsonPath("$.totalAmount").value(40.0));
     }
 
+    @Test
+    void nullListElementsAreRejectedWithValidationFailedInsteadOfServerError() throws Exception {
+        doPost(BASE, """
+                {"customerId":"%s","fulfillmentType":"PICKUP","items":[null]}""".formatted(ana))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+        doPost(BASE + "/simulation", """
+                {"customerId":"%s","items":[null]}""".formatted(ana))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    void pendingOrderWithDiscountNeverReturnsNegativeTotalWhenProductPriceDropsOrIsArchived() throws Exception {
+        String created = doPost(BASE, """
+                {"customerId":"%s","fulfillmentType":"PICKUP","deliveryDate":"2026-12-06",
+                "discount":20.00,"items":[%s]}""".formatted(ana, item(brigadeiro, 2)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.totalAmount").value(10.0))
+                .andReturn().getResponse().getContentAsString();
+        UUID id = UUID.fromString(JsonPath.read(created, "$.id"));
+
+        // Price drop below discount: totalAmount clamps to 0.00, confirm still rejects discount >= total
+        updateProduct(brigadeiro, BRIGADEIRO, "5.00", null);
+        doGet(BASE + "/" + id)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAmount").value(0.0));
+        doGet(BASE + "?status=PENDING")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].totalAmount").value(0.0));
+        doPost(BASE + "/" + id + "/confirm", "{}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("DISCOUNT_EXCEEDS_TOTAL"));
+
+        // Archiving product also keeps totalAmount >= 0.00
+        archive("products", brigadeiro);
+        doGet(BASE + "/" + id)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAmount").value(0.0));
+    }
+
     private ResultActions doGet(String url) throws Exception {
         return mockMvc.perform(get(url).cookie(session));
     }

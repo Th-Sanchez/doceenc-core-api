@@ -31,7 +31,9 @@ public class OpenApiContractTest {
 
     private static final Path DOCS_OPENAPI = Path.of("docs", "openapi.json");
     private static final Set<String> EXTRA_RESPONSE_SCHEMAS = Set.of(
-            "CategorySummary", "CustomerSummary", "TodayOrder", "Bucket", "Month", "Receivable",
+            "CategorySummary", "OrderDetailCustomer", "OrderSummaryCustomer",
+            "OrderDetailItem", "OrderSimulationItem",
+            "Today", "Week", "Overdue", "TodayOrder", "Bucket", "Month", "Receivable",
             "Summary", "ProductDemand", "RecipeDemand", "ShoppingIngredient",
             "ReportSummary", "MonthlyPoint", "ChannelBreakdown", "PaymentMethodBreakdown",
             "ProductPerformance", "CustomerPerformance"
@@ -54,16 +56,62 @@ public class OpenApiContractTest {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.info.title").value("Doce Encanto Core API"))
-                .andExpect(jsonPath("$.paths['/api/v1/auth/login'].post").exists())
-                .andExpect(jsonPath("$.paths['/api/v1/auth/logout'].post").exists())
-                .andExpect(jsonPath("$.paths['/api/v1/auth/password'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/login'].post.responses['204']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/login'].post.responses['200']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/logout'].post.responses['204']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/logout'].post.responses['200']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/password'].post.responses['204']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/password'].post.responses['200']").doesNotExist())
                 .andExpect(jsonPath("$.paths['/api/v1/auth/me'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/orders'].post.responses['201']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/orders'].post.responses['200']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/v1/orders/{id}/payments'].post.responses['201']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/products'].post.responses['201']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/recipes'].post.responses['201']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/customers'].post.responses['201']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/production'].get").exists())
                 .andExpect(jsonPath("$.components.schemas.ProductionPlanResponse").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/reports'].get").exists())
                 .andExpect(jsonPath("$.components.schemas.ReportResponse").exists())
                 .andExpect(jsonPath("$.components.schemas.OrderSimulationRequest").exists())
-                .andExpect(jsonPath("$.components.schemas.OrderSimulationResquest").doesNotExist());
+                .andExpect(jsonPath("$.components.schemas.OrderSimulationResquest").doesNotExist())
+                .andExpect(jsonPath("$.components.schemas.OrderDetailCustomer.properties.type").exists())
+                .andExpect(jsonPath("$.components.schemas.OrderSummaryCustomer.properties.type").doesNotExist())
+                .andExpect(jsonPath("$.components.schemas.OrderSimulationItem.properties.productName.type[1]").value("null"))
+                .andExpect(jsonPath("$.components.schemas.OrderDetailItem.properties.productName.type").value("string"))
+                .andExpect(jsonPath("$.components.schemas.CustomerSummary").doesNotExist())
+                .andExpect(jsonPath("$.components.schemas.ItemResponse").doesNotExist());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void operationsHaveExplicitIdsJsonMediaTypesAndDefaultProblemResponse() throws Exception {
+        String json = mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        Map<String, Map<String, Map<String, Object>>> paths = JsonPath.read(json, "$.paths");
+        List<String> problems = new ArrayList<>();
+        paths.forEach((path, methods) -> methods.forEach((method, op) -> {
+            String operationId = String.valueOf(op.get("operationId"));
+            if (operationId.matches(".*_\\d+$")) {
+                problems.add("Auto-suffixed operationId on " + method + " " + path + ": " + operationId);
+            }
+            Map<String, Map<String, Object>> responses = (Map<String, Map<String, Object>>) op.get("responses");
+            if (responses == null || !responses.containsKey("default")) {
+                problems.add("Missing default error response on " + method + " " + path);
+            }
+            if (responses != null) {
+                responses.forEach((statusCode, resp) -> {
+                    Map<String, Object> content = (Map<String, Object>) resp.get("content");
+                    if (content != null && content.containsKey("*/*")) {
+                        problems.add("Wildcard */* content on " + method + " " + path + " (" + statusCode + ")");
+                    }
+                });
+            }
+        }));
+
+        assertThat(problems).isEmpty();
     }
 
     @Test

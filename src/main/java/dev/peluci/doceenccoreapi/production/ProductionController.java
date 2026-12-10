@@ -23,7 +23,7 @@ public class ProductionController {
     }
 
     @GetMapping
-    @Operation(summary = "Production plan (products, recipe batches) and consolidated shopping list for a delivery period")
+    @Operation(operationId = "getProductionPlan", summary = "Production plan (products, recipe batches) and consolidated shopping list for a delivery period")
     public ProductionPlanResponse get(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,

@@ -26,6 +26,7 @@ public record OrderSummaryResponse(
         @Schema(requiredMode = REQUIRED, nullable = true) BigDecimal balance,
         @Schema(requiredMode = REQUIRED, nullable = true) PaymentStatus paymentStatus) {
 
+    @Schema(name = "OrderSummaryCustomer")
     public record CustomerSummary(
             @Schema(requiredMode = REQUIRED) UUID id,
             @Schema(requiredMode = REQUIRED) String name,

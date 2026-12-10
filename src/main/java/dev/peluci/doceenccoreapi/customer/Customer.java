@@ -46,6 +46,7 @@ public class Customer extends AuditableEntity {
     }
 
     public Customer(String name, CustomerType type, String phone, String address, String storeName, String notes) {
+        requireConsistentStoreName(type, storeName);
         this.name = name;
         this.type = type;
         this.phone = phone;

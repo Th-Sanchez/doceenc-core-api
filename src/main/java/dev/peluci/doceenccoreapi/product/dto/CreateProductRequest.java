@@ -19,5 +19,5 @@ public record CreateProductRequest(
         RecipeQuantityMode recipeQuantityMode,
         @Positive @Digits(integer = 10, fraction = 2) BigDecimal retailPrice,
         @Positive @Digits(integer = 10, fraction = 2) BigDecimal wholesalePrice,
-        @NotNull @Valid List<ProductItemRequest> items) {
+        @NotNull @Size(max = 200) List<@NotNull @Valid ProductItemRequest> items) {
 }

@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -16,5 +17,5 @@ public record SimulateProductRequest(
         RecipeQuantityMode recipeQuantityMode,
         @Positive @Digits(integer = 10, fraction = 2) BigDecimal retailPrice,
         @Positive @Digits(integer = 10, fraction = 2) BigDecimal wholesalePrice,
-        @NotNull @Valid List<ProductItemRequest> items) {
+        @NotNull @Size(max = 200) List<@NotNull @Valid ProductItemRequest> items) {
 }

@@ -349,6 +349,14 @@ public class RecipeApiIntegrationTest {
         doPost(BASE + "/simulation", simulationJson("10", item(UUID.randomUUID(), "10")))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("INGREDIENT_NOT_FOUND"));
+
+        doPost(BASE, recipeJson("Com nulo", sweets, "10", "UNIT", null, null, "null"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+        doPost(BASE + "/simulation", simulationJson("10", "null"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
     }
 
     private UUID createIngredient(String name, String pricePerKg) throws Exception {

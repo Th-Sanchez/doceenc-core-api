@@ -1,5 +1,6 @@
 package dev.peluci.doceenccoreapi.shared.error;
 
+import jakarta.validation.ConstraintViolationException;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,7 +18,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
@@ -50,6 +53,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .body(problem);
     }
 
+    @ExceptionHandler(ConstraintViolationException.class)
+    ProblemDetail handleConstraintViolation(ConstraintViolationException ex) {
+        List<Map<String, String>> errors = ex.getConstraintViolations().stream()
+                .map(v -> Map.of(
+                        "field", v.getPropertyPath().toString(),
+                        "code", v.getConstraintDescriptor().getAnnotation().annotationType().getSimpleName()))
+                .toList();
+        return validationProblem(errors);
+    }
+
     @ExceptionHandler(Exception.class)
     ProblemDetail handleUnexpected(Exception ex) {
         log.error("Unexpected error", ex);
@@ -63,12 +76,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected @Nullable ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        List<Map<String, String>> errors = Stream.concat(
+                        ex.getBindingResult().getFieldErrors().stream()
+                                .map(e -> Map.of("field", e.getField(), "code", String.valueOf(e.getCode()))),
+                        ex.getBindingResult().getGlobalErrors().stream()
+                                .map(e -> Map.of("field", e.getObjectName(), "code", String.valueOf(e.getCode()))))
+                .toList();
+        return handleExceptionInternal(ex, validationProblem(errors), headers, HttpStatus.BAD_REQUEST, request);
+    }
+
+    private static ProblemDetail validationProblem(List<Map<String, String>> errors) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Request validation failed.");
         problem.setProperty("code", ErrorCode.VALIDATION_FAILED.name());
-        problem.setProperty("errors", ex.getBindingResult().getFieldErrors().stream()
-                .map(e -> Map.of("field", e.getField(), "code", String.valueOf(e.getCode())))
-                .toList());
-        return handleExceptionInternal(ex, problem, headers, HttpStatus.BAD_REQUEST, request);
+        problem.setProperty("errors", errors);
+        return problem;
     }
 
     @Override

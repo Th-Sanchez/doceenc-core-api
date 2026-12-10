@@ -450,6 +450,14 @@ public class ProductIntegrationTest {
         doPost(BASE + "/simulation", simulationJson(potCake, "1", null, null))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("ARCHIVED_RECIPE_NOT_ALLOWED"));
+
+        doPost(BASE, productJson("Com nulo", potCake, "1", "11.00", null, "null"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+        doPost(BASE + "/simulation", simulationJson(potCake, "1", "11.00", null, "null"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
     }
 
     @Test

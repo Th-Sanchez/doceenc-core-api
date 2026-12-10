@@ -49,6 +49,7 @@ public record OrderDetailResponse(
         @Schema(requiredMode = REQUIRED) Instant createdAt,
         @Schema(requiredMode = REQUIRED) Instant updatedAt) {
 
+    @Schema(name = "OrderDetailCustomer")
     public record CustomerSummary(
             @Schema(requiredMode = REQUIRED) UUID id,
             @Schema(requiredMode = REQUIRED) String name,
@@ -61,6 +62,7 @@ public record OrderDetailResponse(
 
     }
 
+    @Schema(name = "OrderDetailItem")
     public record ItemResponse(
             @Schema(requiredMode = REQUIRED) UUID productId,
             @Schema(requiredMode = REQUIRED) String productName,

@@ -46,3 +46,7 @@ app:
   initial-user:
     email: ${INITIAL_USER_EMAIL:}
     password: ${INITIAL_USER_PASSWORD:}
+
+springdoc:
+  default-produces-media-type: application/json
+  default-consumes-media-type: application/json

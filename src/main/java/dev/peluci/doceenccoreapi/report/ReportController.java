@@ -23,7 +23,7 @@ public class ReportController {
     }
 
     @GetMapping
-    @Operation(summary = "Financial report (revenue, profit, monthly series, channels, payment methods and rankings)")
+    @Operation(operationId = "getFinancialReport", summary = "Financial report (revenue, profit, monthly series, channels, payment methods and rankings)")
     public ReportResponse get(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {

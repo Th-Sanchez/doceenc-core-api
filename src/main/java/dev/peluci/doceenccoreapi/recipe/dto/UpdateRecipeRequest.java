@@ -18,6 +18,6 @@ public record UpdateRecipeRequest(
         @NotNull @Positive @Digits(integer = 10, fraction = 4) BigDecimal yieldQuantity,
         @Positive Integer prepTimeMinutes,
         @Positive Integer shelfLifeDays,
-        @NotEmpty @Valid List<RecipeItemRequest> items
+        @NotEmpty @Size(max = 200) List<@NotNull @Valid RecipeItemRequest> items
 ) {
 }

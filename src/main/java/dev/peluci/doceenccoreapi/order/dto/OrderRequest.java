@@ -20,5 +20,5 @@ public record OrderRequest(
         @Size(max = 1000) String notes,
         @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal deliveryFee,
         @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal discount,
-        @NotNull List<@Valid OrderItemRequest> items) {
+        @NotNull @Size(max = 200) List<@NotNull @Valid OrderItemRequest> items) {
 }
